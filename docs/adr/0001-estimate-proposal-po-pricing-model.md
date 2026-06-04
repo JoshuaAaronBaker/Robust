@@ -1,6 +1,6 @@
 # Estimate, Proposal, and POs share one line-item set; prices are entered manually
 
-An Order has one **Estimate** (the internal cost basis: material lines with
+A Job has one **Estimate** (the internal cost basis: material lines with
 wholesale unit cost, model number, and Vendor). The Estimate is the single source
 of material line items, and two things derive from it:
 
@@ -23,5 +23,5 @@ of material line items, and two things derive from it:
   judgment, not a formula; the % is shown but never the input.
 - **A stored default discount per Client** — rejected as stale-prone; a manual
   flag plus per-Proposal entry is simpler and always current.
-- **One PO per Order** — rejected because materials span multiple Vendors and
+- **One PO per Job** — rejected because materials span multiple Vendors and
   each merchant needs its own PO to fulfill; POs are split by Vendor.

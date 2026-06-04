@@ -2,7 +2,7 @@
 
 Every User has exactly one of four **Roles** (Admin, General Manager, Project
 Manager, Employee) setting their coarse access tier. **Authority to act on a
-specific Order/Job comes from Assignment**, not Role alone: the assigned PM owns
+specific Job comes from Assignment**, not Role alone: the assigned PM owns
 their Job's workflow; an Employee sees only Jobs they're a Team member on. Two
 cross-cutting **Capability** flags layer on top — **Approver** (approve
 Estimates/Proposals) and **Finance** (approve Purchase Orders) — held mainly by

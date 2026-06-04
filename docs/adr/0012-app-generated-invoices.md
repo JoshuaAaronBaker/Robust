@@ -1,11 +1,11 @@
-# The app generates branded Invoices (deposit + balance) for billable Orders
+# The app generates branded Invoices (deposit + balance) for billable Jobs
 
 GM Collections **generates branded Invoice PDFs** (via `@react-pdf/renderer`,
 like the other documents) rather than only tracking payment status. An Invoice is
 derived from the approved Proposal's agreed amounts — never re-keyed. A billable
-Order has up to two Invoices: a **Deposit Invoice** (upfront, gates PM
+Job has up to two Invoices: a **Deposit Invoice** (upfront, gates PM
 assignment) and a **Balance Invoice** (at completion), each linked to its Payment
-record. Non-billable Orders have no Invoices (ADR 0005).
+record. Non-billable Jobs have no Invoices (ADR 0005).
 
 ## Considered and rejected
 

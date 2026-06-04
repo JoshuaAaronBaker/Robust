@@ -5,6 +5,10 @@
  * headers cite the relevant ADR. Money is stored as numeric(12,2); all ids are
  * uuid; all timestamps are timestamptz.
  *
+ * Aggregate (ADR 0014): the **Job** is the single ticket. There is no Order
+ * table — Client relationship, Category, intake contact, VP/PM, accounting
+ * class, deposit, and invoicing all live on the Job, which is invoiced separately.
+ *
  * Auth note (ADR 0007): the four auth tables follow the @auth/drizzle-adapter
  * shape so OIDC/SSO can be added later. We use the Credentials provider with
  * database sessions — a known Auth.js gotcha that needs a custom session
@@ -35,8 +39,8 @@ export const roleEnum = pgEnum('role', [
   'employee',
 ]);
 
-// Coarse Order lifecycle (ADR 0001/0005). Per-stage detail lives in stage_records.
-export const orderStatusEnum = pgEnum('order_status', [
+// The Job's lifecycle (ADR 0001/0005/0014). Per-stage detail lives in stage_records.
+export const jobStatusEnum = pgEnum('job_status', [
   'intake',
   'estimating',
   'pending_approval',
@@ -47,13 +51,6 @@ export const orderStatusEnum = pgEnum('order_status', [
   'invoiced', // billable only
   'paid', // billable only
   'closed',
-  'cancelled',
-]);
-
-export const jobStatusEnum = pgEnum('job_status', [
-  'pending',
-  'in_progress',
-  'completed',
   'cancelled',
 ]);
 
@@ -250,10 +247,10 @@ export const poTemplateLines = pgTable('po_template_lines', {
 });
 
 /* ------------------------------------------------------------------ */
-/* Orders & Jobs (ADR 0001, 0005, 0006)                                */
+/* Job — the single ticket aggregate (ADR 0001, 0005, 0006, 0014)      */
 /* ------------------------------------------------------------------ */
 
-export const orders = pgTable('orders', {
+export const jobs = pgTable('jobs', {
   id: uuid('id').primaryKey().defaultRandom(),
   clientId: uuid('client_id')
     .notNull()
@@ -261,8 +258,11 @@ export const orders = pgTable('orders', {
   categoryId: uuid('category_id')
     .notNull()
     .references(() => clientCategories.id),
-  status: orderStatusEnum('status').notNull().default('intake'),
-  // Intake contact (stage 1 "Incoming Jobs")
+  status: jobStatusEnum('status').notNull().default('intake'),
+  // Two independent type axes
+  projectTypeId: uuid('project_type_id').references(() => projectTypes.id),
+  productionTypeId: uuid('production_type_id').references(() => productionTypes.id),
+  // Intake contact (stage 1 "Incoming Job")
   contactName: text('contact_name'),
   contactDepartment: text('contact_department'),
   contactPhone: text('contact_phone'),
@@ -273,22 +273,6 @@ export const orders = pgTable('orders', {
   pmId: uuid('pm_id').references(() => users.id),
   // Provisional accounting classification (ADR 0005)
   accountingClass: accountingClassEnum('accounting_class'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
-
-// A unit of work within an Order; runs the per-Job workflow (Tier 2).
-export const jobs = pgTable('jobs', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
-    .notNull()
-    .references(() => orders.id, { onDelete: 'cascade' }),
-  projectTypeId: uuid('project_type_id')
-    .notNull()
-    .references(() => projectTypes.id),
-  productionTypeId: uuid('production_type_id').references(() => productionTypes.id),
-  pmId: uuid('pm_id').references(() => users.id),
-  status: jobStatusEnum('status').notNull().default('pending'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -314,13 +298,13 @@ export const jobAssignments = pgTable(
 /* Estimate, Proposal & shared Line Items (ADR 0001)                   */
 /* ------------------------------------------------------------------ */
 
-// Internal cost basis; one per Order. Approved by an Approver (ADR 0006).
+// Internal cost basis; one per Job. Approved by an Approver (ADR 0006).
 export const estimates = pgTable('estimates', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
+  jobId: uuid('job_id')
     .notNull()
     .unique()
-    .references(() => orders.id, { onDelete: 'cascade' }),
+    .references(() => jobs.id, { onDelete: 'cascade' }),
   notes: text('notes'),
   approvedById: uuid('approved_by_id').references(() => users.id),
   approvedAt: timestamp('approved_at', { withTimezone: true }),
@@ -328,13 +312,13 @@ export const estimates = pgTable('estimates', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
-// Client-facing; one per Order; derived from the Estimate. Signed to approve.
+// Client-facing; one per Job; derived from the Estimate. Signed to approve.
 export const proposals = pgTable('proposals', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
+  jobId: uuid('job_id')
     .notNull()
     .unique()
-    .references(() => orders.id, { onDelete: 'cascade' }),
+    .references(() => jobs.id, { onDelete: 'cascade' }),
   status: proposalStatusEnum('status').notNull().default('draft'),
   discountType: discountTypeEnum('discount_type'),
   discountValue: numeric('discount_value', { precision: 12, scale: 2 }),
@@ -345,7 +329,7 @@ export const proposals = pgTable('proposals', {
 });
 
 /**
- * The single line set for an Order, owned by the Estimate (ADR 0001).
+ * The single line set for a Job, owned by the Estimate (ADR 0001).
  * - material: wholesaleUnitCost (PO + Estimate) + clientUnitPrice (Proposal);
  *   markup % is DERIVED from these, never stored.
  * - labor: clientUnitPrice only; appears on the Proposal alone.
@@ -372,9 +356,9 @@ export const lineItems = pgTable('line_items', {
 
 export const purchaseOrders = pgTable('purchase_orders', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
+  jobId: uuid('job_id')
     .notNull()
-    .references(() => orders.id, { onDelete: 'cascade' }),
+    .references(() => jobs.id, { onDelete: 'cascade' }),
   vendorId: uuid('vendor_id')
     .notNull()
     .references(() => vendors.id),
@@ -421,14 +405,14 @@ export const merchandise = pgTable('merchandise', {
 });
 
 /* ------------------------------------------------------------------ */
-/* Payments & Invoices — billable Orders (ADR 0001, 0005, 0012)        */
+/* Payments & Invoices — billable Jobs (ADR 0001, 0005, 0012)          */
 /* ------------------------------------------------------------------ */
 
 export const invoices = pgTable('invoices', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
+  jobId: uuid('job_id')
     .notNull()
-    .references(() => orders.id, { onDelete: 'cascade' }),
+    .references(() => jobs.id, { onDelete: 'cascade' }),
   kind: invoiceKindEnum('kind').notNull(),
   amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
   status: invoiceStatusEnum('status').notNull().default('draft'),
@@ -439,9 +423,9 @@ export const invoices = pgTable('invoices', {
 
 export const payments = pgTable('payments', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
+  jobId: uuid('job_id')
     .notNull()
-    .references(() => orders.id, { onDelete: 'cascade' }),
+    .references(() => jobs.id, { onDelete: 'cascade' }),
   invoiceId: uuid('invoice_id').references(() => invoices.id),
   kind: paymentKindEnum('kind').notNull(), // deposit gates PM assignment
   amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
@@ -456,9 +440,9 @@ export const payments = pgTable('payments', {
 /* ------------------------------------------------------------------ */
 
 /**
- * Stage definitions (the ~26 stages, their order and tier) are FIXED IN CODE
- * (ADR 0002) and referenced here by `stage_key`. These tables hold only the
- * admin-configurable option values and the per-Order/Job date-stamped records.
+ * Stage definitions (the ~26 stages, their order) are FIXED IN CODE (ADR 0002)
+ * and referenced here by `stage_key`. These tables hold only the
+ * admin-configurable option values and the per-Job date-stamped records.
  */
 export const stageOptions = pgTable('stage_options', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -468,13 +452,13 @@ export const stageOptions = pgTable('stage_options', {
   isActive: boolean('is_active').notNull().default(true),
 });
 
-// One record per stage occurrence; the date stamp is `completedAt`.
-// Order-level stages set orderId; per-Job stages set jobId.
+// One record per stage occurrence on a Job; the date stamp is `completedAt`.
 export const stageRecords = pgTable('stage_records', {
   id: uuid('id').primaryKey().defaultRandom(),
   stageKey: text('stage_key').notNull(),
-  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
-  jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'cascade' }),
+  jobId: uuid('job_id')
+    .notNull()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   completedById: uuid('completed_by_id').references(() => users.id),
   notApplicable: boolean('not_applicable').notNull().default(false),
@@ -508,7 +492,6 @@ export const notifications = pgTable('notifications', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   message: text('message').notNull(),
-  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
   jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'cascade' }),
   isRead: boolean('is_read').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -519,7 +502,7 @@ export const emailMessages = pgTable('email_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   toAddress: text('to_address').notNull(),
   subject: text('subject').notNull(),
-  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+  jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }),
   sentAt: timestamp('sent_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -532,27 +515,15 @@ export const clientsRelations = relations(clients, ({ one, many }) => ({
     fields: [clients.defaultCategoryId],
     references: [clientCategories.id],
   }),
-  orders: many(orders),
-}));
-
-export const ordersRelations = relations(orders, ({ one, many }) => ({
-  client: one(clients, { fields: [orders.clientId], references: [clients.id] }),
-  category: one(clientCategories, {
-    fields: [orders.categoryId],
-    references: [clientCategories.id],
-  }),
-  vp: one(users, { fields: [orders.vpId], references: [users.id], relationName: 'orderVp' }),
-  pm: one(users, { fields: [orders.pmId], references: [users.id], relationName: 'orderPm' }),
-  estimate: one(estimates),
-  proposal: one(proposals),
   jobs: many(jobs),
-  purchaseOrders: many(purchaseOrders),
-  payments: many(payments),
-  invoices: many(invoices),
 }));
 
 export const jobsRelations = relations(jobs, ({ one, many }) => ({
-  order: one(orders, { fields: [jobs.orderId], references: [orders.id] }),
+  client: one(clients, { fields: [jobs.clientId], references: [clients.id] }),
+  category: one(clientCategories, {
+    fields: [jobs.categoryId],
+    references: [clientCategories.id],
+  }),
   projectType: one(projectTypes, {
     fields: [jobs.projectTypeId],
     references: [projectTypes.id],
@@ -561,13 +532,20 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
     fields: [jobs.productionTypeId],
     references: [productionTypes.id],
   }),
-  pm: one(users, { fields: [jobs.pmId], references: [users.id] }),
+  vp: one(users, { fields: [jobs.vpId], references: [users.id], relationName: 'jobVp' }),
+  pm: one(users, { fields: [jobs.pmId], references: [users.id], relationName: 'jobPm' }),
+  estimate: one(estimates),
+  proposal: one(proposals),
   assignments: many(jobAssignments),
+  purchaseOrders: many(purchaseOrders),
   merchandise: many(merchandise),
+  payments: many(payments),
+  invoices: many(invoices),
+  stageRecords: many(stageRecords),
 }));
 
 export const estimatesRelations = relations(estimates, ({ one, many }) => ({
-  order: one(orders, { fields: [estimates.orderId], references: [orders.id] }),
+  job: one(jobs, { fields: [estimates.jobId], references: [jobs.id] }),
   approvedBy: one(users, {
     fields: [estimates.approvedById],
     references: [users.id],
@@ -576,7 +554,7 @@ export const estimatesRelations = relations(estimates, ({ one, many }) => ({
 }));
 
 export const proposalsRelations = relations(proposals, ({ one }) => ({
-  order: one(orders, { fields: [proposals.orderId], references: [orders.id] }),
+  job: one(jobs, { fields: [proposals.jobId], references: [jobs.id] }),
 }));
 
 export const lineItemsRelations = relations(lineItems, ({ one }) => ({
@@ -592,7 +570,7 @@ export const lineItemsRelations = relations(lineItems, ({ one }) => ({
 }));
 
 export const purchaseOrdersRelations = relations(purchaseOrders, ({ one, many }) => ({
-  order: one(orders, { fields: [purchaseOrders.orderId], references: [orders.id] }),
+  job: one(jobs, { fields: [purchaseOrders.jobId], references: [jobs.id] }),
   vendor: one(vendors, {
     fields: [purchaseOrders.vendorId],
     references: [vendors.id],
@@ -620,12 +598,12 @@ export const merchandiseRelations = relations(merchandise, ({ one }) => ({
 }));
 
 export const paymentsRelations = relations(payments, ({ one }) => ({
-  order: one(orders, { fields: [payments.orderId], references: [orders.id] }),
+  job: one(jobs, { fields: [payments.jobId], references: [jobs.id] }),
   invoice: one(invoices, { fields: [payments.invoiceId], references: [invoices.id] }),
 }));
 
 export const invoicesRelations = relations(invoices, ({ one, many }) => ({
-  order: one(orders, { fields: [invoices.orderId], references: [orders.id] }),
+  job: one(jobs, { fields: [invoices.jobId], references: [jobs.id] }),
   payments: many(payments),
 }));
 
@@ -635,7 +613,6 @@ export const jobAssignmentsRelations = relations(jobAssignments, ({ one }) => ({
 }));
 
 export const stageRecordsRelations = relations(stageRecords, ({ one, many }) => ({
-  order: one(orders, { fields: [stageRecords.orderId], references: [orders.id] }),
   job: one(jobs, { fields: [stageRecords.jobId], references: [jobs.id] }),
   completedBy: one(users, {
     fields: [stageRecords.completedById],

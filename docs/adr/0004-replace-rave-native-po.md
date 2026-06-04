@@ -10,7 +10,7 @@ RAVE, and "RAVE internal" as a Client Category just denotes internal work.
 This confirms ADR 0001 (the app generates the PO) and extends it: the app
 absorbs RAVE's PO feature set.
 
-- A Purchase Order belongs to an Order and lists materials to collect from a
+- A Purchase Order belongs to a Job and lists materials to collect from a
   Vendor (merchant).
 - PO status lifecycle: **Pending → Approved**, or **Cancelled**. Pending POs can
   be approved or deleted; approved POs can be printed, forwarded by email, or

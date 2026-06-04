@@ -1,20 +1,20 @@
 # Order Management
 
-The shared language for an order-management system that tracks the lifecycle of
-audio/visual installation work from client booking through to payment collection.
+The shared language for a system that tracks the lifecycle of audio/visual
+installation **Jobs** from client request through to payment collection.
 
 ## Language
 
-**Order**:
-A single booking made by a Client. Contains one or more Jobs. Most Orders hold
-exactly one Job, but an Order may group several Jobs requested together.
-_Avoid_: Booking, contract, project
-
 **Job**:
-A single unit of installation work within an Order, of one Project Type, that
-moves through the workflow as its own tracked item. The workflow operates on
-Jobs, not Orders.
-_Avoid_: Project, task, order
+The central aggregate — a single unit of installation work for one Client, also
+called a **ticket**. One Job per ticket: it has its own Estimate, Proposal,
+Purchase Orders, Deposit, Invoices, Merchandise, and Workflow, and is **invoiced
+separately**. A Client may have several Jobs, but each stands alone — there is no
+booking that groups multiple Jobs.
+_Avoid_: Order, project, task, booking
+
+**Ticket**:
+Another name for a Job, used in the UI. One ticket = one Job.
 
 **Project Type**:
 The *technical* category of a Job — one of MATV, PA, Conference Room, Digital
@@ -44,18 +44,18 @@ to Clients and Purchase Orders to Vendors. Never referred to as a Client.
 _Avoid_: The company, us, vendor
 
 **Client**:
-The customer organization that places an Order with Robust. Distinct from a User
-of the system and from Robust itself. Carries a manual returning-customer flag —
-an indicator that prompts the estimator to consider a discount; it stores no
-amount and applies nothing automatically.
+The customer organization a Job is for. A Client may have many Jobs, each a
+separate ticket. Distinct from a User of the system and from Robust itself.
+Carries a manual returning-customer flag — an indicator that prompts the estimator
+to consider a discount; it stores no amount and applies nothing automatically.
 _Avoid_: Customer, account
 
 **Client Category**:
-A classification assigned to each Order at intake (defaulting from the Client),
+A classification assigned to each Job at intake (defaulting from the Client),
 drawn from an admin-configurable list — e.g. LLUH Billable, LLUH non-Billable,
 LLBN, RAVE internal, New Clients. Each Category is flagged billable or
-non-billable, which forks the Order lifecycle: billable Orders run the
-deposit → invoice → collections flow; non-billable (internal) Orders skip client
+non-billable, which forks the Job lifecycle: billable Jobs run the
+deposit → invoice → collections flow; non-billable (internal) Jobs skip client
 billing and route their costs to the Admin accounting reports.
 _Avoid_: Client type, billing type
 
@@ -79,24 +79,24 @@ Production Type, used to seed a new Estimate so common jobs aren't rebuilt from
 scratch. (Compare PO Template, which saves Purchase Order lines for reuse.)
 
 **Estimate**:
-The internal cost-basis worksheet for an Order: material lines only, each with a
+The internal cost-basis worksheet for a Job: material lines only, each with a
 wholesale unit cost, model number, and Vendor. The single source of material
 line items — both the Proposal and the Purchase Orders are derived from it. One
-per Order.
+per Job.
 _Avoid_: Internal PO, cost sheet, bill of materials, quote
 
 **Proposal**:
-The client-facing document for an Order, derived from the Estimate. Lists
-materials at a manually-set client price (markup % derived for display, not
-entered) plus Labor lines, with an optional discount entered at creation time.
-The Client signs the Proposal to approve the work; this signature is the gate
-that releases the Order into the Job workflow. One per Order.
+The client-facing document for a Job, derived from the Estimate. Lists materials
+at a manually-set client price (markup % derived for display, not entered) plus
+Labor lines, with an optional discount entered at creation time. The Client signs
+the Proposal to approve the work; this signature is the gate that releases the Job
+into its work phase. One per Job.
 _Avoid_: Quote, client PO, estimate (as the client-facing document)
 
 **Purchase Order (PO)**:
 A post-approval procurement document issued to one Vendor, listing that Vendor's
 material lines from the approved Estimate at wholesale cost — never labor, client
-prices, or discounts. One Order produces one PO per Vendor, so several POs when
+prices, or discounts. One Job produces one PO per Vendor, so several POs when
 materials span vendors. Owned by this app (replacing RAVE); see PO Status.
 _Avoid_: Internal PO (as a distinct entity), bill of materials, dual PO
 
@@ -117,34 +117,33 @@ Vendor's PO at wholesale. A Labor line exists only on the Proposal — client pr
 only, no wholesale cost and no markup.
 
 **Merchandise**:
-A per-Job record of the physical equipment that went into a Job (description,
-quantity, optionally serial number). Allocated from the Order's Estimate material
-lines to the specific Job, with off-Estimate items addable by hand. A record
-only — Robust does not track warehouse stock levels, quantities-on-hand, or
-reorder points.
+A record of the physical equipment that went into a Job (description, quantity,
+optionally serial number). Allocated from the Job's Estimate material lines, with
+off-Estimate items addable by hand. A record only — Robust does not track
+warehouse stock levels, quantities-on-hand, or reorder points.
 _Avoid_: Inventory (as a stock-management concept), stock, materials (those are
 Estimate/Proposal Line Items)
 
 ## Payments
 
 **Deposit**:
-An upfront Payment against an Order, with an amount set per Order (typically to
-cover material cost). Work cannot begin — no Project Manager may be assigned —
-until the Deposit is recorded as paid.
+An upfront Payment against a Job, with an amount set per Job (typically to cover
+material cost). Work cannot begin — no Project Manager may be assigned — until the
+Deposit is recorded as paid.
 _Avoid_: Down payment, retainer
 
 **Payment**:
-A recorded receipt of money against an Order. Either the Deposit (upfront) or the
+A recorded receipt of money against a Job. Either the Deposit (upfront) or the
 Balance (invoiced at completion). GM Collections tracks Payments and the
-outstanding balance per Order.
+outstanding balance per Job.
 _Avoid_: Receipt, transaction
 
 **Invoice**:
 A branded document requesting payment from a Client, derived from the approved
-Proposal's agreed amounts (never re-keyed). A billable Order has up to two: a
+Proposal's agreed amounts (never re-keyed). A billable Job has up to two: a
 Deposit Invoice (the upfront amount gating PM assignment) and a Balance Invoice
-(issued at completion), each linked to its Payment record. Non-billable Orders
-have no Invoices.
+(issued at completion), each linked to its Payment record. Non-billable Jobs have
+no Invoices. Each Job is invoiced separately.
 _Avoid_: Bill, statement
 
 ## People & Access
@@ -170,9 +169,9 @@ same people (e.g. VPs) hold several at once.
 _Avoid_: Role (a Capability is not a Role)
 
 **Assignment**:
-The link granting a non-Admin User authority over a specific item: the PM
-assigned to a Job owns its workflow; an Employee sees only Jobs they are a Team
-member on. Authority to act on an item comes from Assignment, not Role alone.
+The link granting a non-Admin User authority over a specific Job: the PM assigned
+to a Job owns its workflow; an Employee sees only Jobs they are a Team member on.
+Authority to act on a Job comes from Assignment, not Role alone.
 
 ## Notifications
 
@@ -186,7 +185,7 @@ _Avoid_: Alert, message
 ## Reporting
 
 **Accounting Classification (CIP / CapEx / OpEx)** _(provisional)_:
-How an Order's cost is booked on the organization's accounts. Working model: cost
+How a Job's cost is booked on the organization's accounts. Working model: cost
 accrues as CIP (Construction In Progress) while work is underway, then is
 reclassified at Completion to CapEx (a capitalized asset) or OpEx (an operating
 expense). Admin-only reporting. Provisional pending Robust's finance team — do
