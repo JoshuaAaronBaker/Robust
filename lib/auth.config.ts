@@ -4,6 +4,13 @@ import type { NextAuthConfig } from 'next-auth';
 // Used by middleware for JWT validation only.
 export const authConfig: NextAuthConfig = {
   providers: [],
+  // Referenced explicitly so Next.js inlines it into the Edge middleware bundle.
+  // Auth.js reads process.env.AUTH_SECRET dynamically, which the Edge runtime
+  // does not receive — without this, middleware falls back to a generated secret
+  // and cannot decrypt the session cookie the Node runtime minted (every
+  // protected route then bounces to /login).
+  secret: process.env.AUTH_SECRET,
+  trustHost: true,
   pages: { signIn: '/login' },
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
@@ -16,9 +23,11 @@ export const authConfig: NextAuthConfig = {
         nextUrl.pathname === '/favicon.ico';
 
       if (isPublic) return true;
-      if (!isLoggedIn) return false;
-      if (!auth?.user?.isActive) return false;
-      return true;
+      // Middleware only gates on being logged in. Active-status (deactivation)
+      // is enforced in the Node runtime: authorize() rejects inactive users at
+      // login, and the session callback re-reads isActive from the DB (ADR-0007).
+      // `auth.user` here comes from the JWT and has no isActive field.
+      return isLoggedIn;
     },
   },
 };
