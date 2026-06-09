@@ -8,15 +8,16 @@ roles to the actual label strings used in this repo's issue tracker.
 | `needs-triage`    | `needs-triage`       | Maintainer needs to evaluate this issue  |
 | `needs-info`      | `needs-info`         | Waiting on reporter for more information |
 | `ready-for-agent` | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
+| `in-progress`     | `in-progress`        | Actively being implemented               |
 | `ready-for-human` | `ready-for-human`    | Requires human implementation            |
 | `wontfix`         | `wontfix`            | Will not be actioned                     |
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the
 corresponding label string from this table.
 
-> These labels do not yet exist in the GitLab project. They'll need to be created
-> once (`glab` can't create project labels directly — add them in the GitLab UI
-> under **Project → Manage → Labels**, or via the API) before `triage`/`to-issues`
-> can apply them.
+When starting work on an issue, move it from `ready-for-agent` → `in-progress`.
+When the MR is merged, GitLab closes the issue automatically.
+
+> All labels are created in the GitLab project.
 
 Edit the right-hand column to match whatever vocabulary you actually use.
