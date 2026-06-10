@@ -18,6 +18,9 @@ export async function getEstimateForJob(jobId: string) {
     where: eq(estimates.jobId, jobId),
     with: {
       lineItems: {
+        // The Estimate worksheet is materials-only (CONTEXT.md). Labor lines
+        // live on the same line set but belong to the Proposal alone (ADR 0001).
+        where: eq(lineItems.kind, 'material'),
         with: { vendor: true, catalogItem: true },
         orderBy: [asc(lineItems.position)],
       },
