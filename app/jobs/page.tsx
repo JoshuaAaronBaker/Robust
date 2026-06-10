@@ -51,7 +51,8 @@ export default async function JobsPage() {
               <th className="py-2 pr-4">Project Type</th>
               <th className="py-2 pr-4">Production Type</th>
               <th className="py-2 pr-4">PM</th>
-              <th className="py-2">Status</th>
+              <th className="py-2 pr-4">Status</th>
+              <th className="py-2"></th>
             </tr>
           </thead>
           <tbody>
@@ -80,7 +81,14 @@ export default async function JobsPage() {
                 <td className="py-2 pr-4">{job.projectType?.name ?? '—'}</td>
                 <td className="py-2 pr-4">{job.productionType?.name ?? '—'}</td>
                 <td className="py-2 pr-4">{job.pm?.name ?? job.pm?.email ?? '—'}</td>
-                <td className="py-2">{STATUS_LABELS[job.status] ?? job.status}</td>
+                <td className="py-2 pr-4">{STATUS_LABELS[job.status] ?? job.status}</td>
+                <td className="py-2">
+                  {canCreate && (
+                    <a href={`/jobs/${job.id}/estimate`} className="text-blue-600 hover:underline">
+                      Estimate
+                    </a>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

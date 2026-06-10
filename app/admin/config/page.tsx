@@ -22,6 +22,21 @@ const SECTIONS = [
     title: 'Stage Options',
     blurb: 'Dropdown option values for each workflow stage.',
   },
+  {
+    href: '/admin/config/vendors',
+    title: 'Vendors',
+    blurb: 'Suppliers materials are bought from. Named on Catalog items and Estimate lines.',
+  },
+  {
+    href: '/admin/config/catalog',
+    title: 'Catalog',
+    blurb: 'Materials Robust installs — description, model #, default cost and Vendor.',
+  },
+  {
+    href: '/admin/config/estimate-templates',
+    title: 'Estimate Templates',
+    blurb: 'Reusable starter line sets that seed an Estimate, tied to a type.',
+  },
 ];
 
 export default async function ConfigPage() {
