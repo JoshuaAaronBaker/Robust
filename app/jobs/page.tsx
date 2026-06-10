@@ -1,0 +1,91 @@
+import { auth } from '@/lib/auth';
+import { redirect } from 'next/navigation';
+import { listJobsForViewer } from '@/lib/jobs/queries';
+
+const STATUS_LABELS: Record<string, string> = {
+  intake: 'Intake',
+  estimating: 'Estimating',
+  pending_approval: 'Pending approval',
+  approved: 'Approved',
+  awaiting_deposit: 'Awaiting deposit',
+  in_progress: 'In progress',
+  ready_to_invoice: 'Ready to invoice',
+  invoiced: 'Invoiced',
+  paid: 'Paid',
+  closed: 'Closed',
+  cancelled: 'Cancelled',
+};
+
+export default async function JobsPage() {
+  const session = await auth();
+  if (!session?.user) redirect('/login');
+
+  const { role } = session.user;
+  const canCreate = role === 'admin' || role === 'project_manager';
+  const jobs = await listJobsForViewer({ id: session.user.id, role });
+
+  return (
+    <main className="mx-auto max-w-5xl p-8">
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Jobs</h1>
+        {canCreate && (
+          <a
+            href="/jobs/new"
+            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+          >
+            New Job
+          </a>
+        )}
+      </div>
+
+      {jobs.length === 0 ? (
+        <p className="rounded border border-dashed p-8 text-center text-sm text-gray-500">
+          No Jobs to show.
+        </p>
+      ) : (
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b text-left">
+              <th className="py-2 pr-4">Client</th>
+              <th className="py-2 pr-4">Category</th>
+              <th className="py-2 pr-4">Project Type</th>
+              <th className="py-2 pr-4">Production Type</th>
+              <th className="py-2 pr-4">PM</th>
+              <th className="py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {jobs.map((job) => (
+              <tr key={job.id} className="border-b align-top">
+                <td className="py-2 pr-4">
+                  <div className="font-medium">{job.client?.name ?? '—'}</div>
+                  {job.contactName && (
+                    <div className="text-gray-500">{job.contactName}</div>
+                  )}
+                </td>
+                <td className="py-2 pr-4">
+                  {job.category?.name ?? '—'}
+                  {job.category && (
+                    <span
+                      className={`ml-2 rounded px-1 text-xs ${
+                        job.category.isBillable
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {job.category.isBillable ? 'Billable' : 'Non-billable'}
+                    </span>
+                  )}
+                </td>
+                <td className="py-2 pr-4">{job.projectType?.name ?? '—'}</td>
+                <td className="py-2 pr-4">{job.productionType?.name ?? '—'}</td>
+                <td className="py-2 pr-4">{job.pm?.name ?? job.pm?.email ?? '—'}</td>
+                <td className="py-2">{STATUS_LABELS[job.status] ?? job.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}
