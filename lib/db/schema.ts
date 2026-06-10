@@ -544,6 +544,40 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   stageRecords: many(stageRecords),
 }));
 
+export const catalogItemsRelations = relations(catalogItems, ({ one }) => ({
+  defaultVendor: one(vendors, {
+    fields: [catalogItems.defaultVendorId],
+    references: [vendors.id],
+  }),
+}));
+
+export const estimateTemplatesRelations = relations(estimateTemplates, ({ one, many }) => ({
+  projectType: one(projectTypes, {
+    fields: [estimateTemplates.projectTypeId],
+    references: [projectTypes.id],
+  }),
+  productionType: one(productionTypes, {
+    fields: [estimateTemplates.productionTypeId],
+    references: [productionTypes.id],
+  }),
+  lines: many(estimateTemplateLines),
+}));
+
+export const estimateTemplateLinesRelations = relations(estimateTemplateLines, ({ one }) => ({
+  template: one(estimateTemplates, {
+    fields: [estimateTemplateLines.templateId],
+    references: [estimateTemplates.id],
+  }),
+  vendor: one(vendors, {
+    fields: [estimateTemplateLines.vendorId],
+    references: [vendors.id],
+  }),
+  catalogItem: one(catalogItems, {
+    fields: [estimateTemplateLines.catalogItemId],
+    references: [catalogItems.id],
+  }),
+}));
+
 export const estimatesRelations = relations(estimates, ({ one, many }) => ({
   job: one(jobs, { fields: [estimates.jobId], references: [jobs.id] }),
   approvedBy: one(users, {
