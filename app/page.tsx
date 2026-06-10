@@ -12,16 +12,21 @@ export default async function Home() {
           <p className="mt-4 text-gray-600">
             Signed in as <strong>{user.email}</strong> ({user.role.replace('_', ' ')})
           </p>
-          {user.role === 'admin' && (
-            <div className="mt-4 flex gap-4">
-              <a href="/admin/users" className="text-blue-600 hover:underline">
-                Manage users
-              </a>
-              <a href="/admin/config" className="text-blue-600 hover:underline">
-                Configuration
-              </a>
-            </div>
-          )}
+          <div className="mt-4 flex gap-4">
+            <a href="/jobs" className="text-blue-600 hover:underline">
+              Jobs
+            </a>
+            {user.role === 'admin' && (
+              <>
+                <a href="/admin/users" className="text-blue-600 hover:underline">
+                  Manage users
+                </a>
+                <a href="/admin/config" className="text-blue-600 hover:underline">
+                  Configuration
+                </a>
+              </>
+            )}
+          </div>
           <form
             action={async () => {
               'use server';
