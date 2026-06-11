@@ -20,6 +20,23 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+@layer base {
+  /* Form controls render on white cards app-wide, so pin their text dark
+     regardless of the OS dark-mode preference (which only flips body colors). */
+  input,
+  select,
+  textarea {
+    color: #171717;
+  }
+
+  /* Default placeholders are too faint to read — use a solid gray-500. The
+     opacity reset is for Firefox, which dims placeholders by default. */
+  ::placeholder {
+    color: #6b7280;
+    opacity: 1;
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;

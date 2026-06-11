@@ -20,7 +20,7 @@ export default async function JobsPage() {
   const session = await auth();
   if (!session?.user) redirect('/login');
 
-  const { role } = session.user;
+  const { role, isApprover } = session.user;
   const canCreate = role === 'admin' || role === 'project_manager';
   const jobs = await listJobsForViewer({ id: session.user.id, role });
 
@@ -83,13 +83,20 @@ export default async function JobsPage() {
                 <td className="py-2 pr-4">{job.pm?.name ?? job.pm?.email ?? '—'}</td>
                 <td className="py-2 pr-4">{STATUS_LABELS[job.status] ?? job.status}</td>
                 <td className="py-2">
-                  {canCreate && (
+                  {(canCreate || isApprover) && (
                     <span className="flex gap-3">
-                      <a href={`/jobs/${job.id}/estimate`} className="text-blue-600 hover:underline">
-                        Estimate
-                      </a>
-                      <a href={`/jobs/${job.id}/proposal`} className="text-blue-600 hover:underline">
-                        Proposal
+                      {canCreate && (
+                        <>
+                          <a href={`/jobs/${job.id}/estimate`} className="text-blue-600 hover:underline">
+                            Estimate
+                          </a>
+                          <a href={`/jobs/${job.id}/proposal`} className="text-blue-600 hover:underline">
+                            Proposal
+                          </a>
+                        </>
+                      )}
+                      <a href={`/jobs/${job.id}/review`} className="text-blue-600 hover:underline">
+                        Review
                       </a>
                     </span>
                   )}

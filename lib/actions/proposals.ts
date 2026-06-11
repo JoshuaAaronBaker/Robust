@@ -158,6 +158,43 @@ export async function deleteLaborLine(lineId: string, jobId: string) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Send — gated on Estimate approval (the management gate, issue #7)    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Release the Proposal to the Client by marking it `sent`. This is the gate the
+ * management approval slice enforces server-side: the Job's Estimate must carry
+ * an approval stamp (`estimates.approvedAt`) first, or the send is rejected. The
+ * actual Client notification + signed-Proposal upload land in a later slice;
+ * this just flips the status behind the gate so the gate can't be bypassed by
+ * skipping the review view.
+ */
+export async function sendProposal(jobId: string) {
+  await requireProposalEditor();
+
+  await db.transaction(async (tx) => {
+    const proposal = await tx.query.proposals.findFirst({ where: eq(proposals.jobId, jobId) });
+    if (!proposal) throw new Error('There is no Proposal to send');
+    if (proposal.status === 'signed') throw new Error('This Proposal has already been signed');
+
+    const estimate = await tx.query.estimates.findFirst({
+      where: eq(estimates.jobId, jobId),
+      columns: { approvedAt: true },
+    });
+    if (!estimate?.approvedAt) {
+      throw new Error('The Estimate must be approved before the Proposal can be sent');
+    }
+
+    await tx
+      .update(proposals)
+      .set({ status: 'sent', updatedAt: new Date() })
+      .where(eq(proposals.jobId, jobId));
+  });
+
+  revalidatePath(path(jobId));
+}
+
+/* ------------------------------------------------------------------ */
 /* Discount — optional, prompted for returning Clients (ADR 0001)      */
 /* ------------------------------------------------------------------ */
 
