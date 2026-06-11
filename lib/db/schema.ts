@@ -271,6 +271,9 @@ export const jobs = pgTable('jobs', {
   // Assignment-based authority (ADR 0006)
   vpId: uuid('vp_id').references(() => users.id),
   pmId: uuid('pm_id').references(() => users.id),
+  // Stage 9 User-picker: the Approver chosen to review the Estimate (ADR 0006).
+  // Holds the Approver capability; notified when the Estimate is submitted.
+  approverId: uuid('approver_id').references(() => users.id),
   // Provisional accounting classification (ADR 0005)
   accountingClass: accountingClassEnum('accounting_class'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -534,6 +537,11 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   }),
   vp: one(users, { fields: [jobs.vpId], references: [users.id], relationName: 'jobVp' }),
   pm: one(users, { fields: [jobs.pmId], references: [users.id], relationName: 'jobPm' }),
+  approver: one(users, {
+    fields: [jobs.approverId],
+    references: [users.id],
+    relationName: 'jobApprover',
+  }),
   estimate: one(estimates),
   proposal: one(proposals),
   assignments: many(jobAssignments),
