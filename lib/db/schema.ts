@@ -615,6 +615,21 @@ export const lineItemsRelations = relations(lineItems, ({ one }) => ({
   }),
 }));
 
+export const poTemplatesRelations = relations(poTemplates, ({ many }) => ({
+  lines: many(poTemplateLines),
+}));
+
+export const poTemplateLinesRelations = relations(poTemplateLines, ({ one }) => ({
+  template: one(poTemplates, {
+    fields: [poTemplateLines.templateId],
+    references: [poTemplates.id],
+  }),
+  vendor: one(vendors, {
+    fields: [poTemplateLines.vendorId],
+    references: [vendors.id],
+  }),
+}));
+
 export const purchaseOrdersRelations = relations(purchaseOrders, ({ one, many }) => ({
   job: one(jobs, { fields: [purchaseOrders.jobId], references: [jobs.id] }),
   vendor: one(vendors, {

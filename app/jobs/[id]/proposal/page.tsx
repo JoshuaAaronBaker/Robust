@@ -13,11 +13,9 @@ import {
 } from '@/lib/actions/proposals';
 import {
   formatCents,
-  formatMarkup,
   getProposalForJob,
   laborLines,
   lineClientTotalCents,
-  markupPercent,
   materialLines,
   proposalTotals,
   type ProposalWithLines,
@@ -130,7 +128,6 @@ function ProposalBuilder({
                 <th className="py-2 pr-2 text-right">Qty</th>
                 <th className="py-2 pr-2 text-right">Cost</th>
                 <th className="py-2 pr-2 text-right">Client price</th>
-                <th className="py-2 pr-2 text-right">Markup</th>
                 <th className="py-2 pr-2 text-right">Amount</th>
               </tr>
             </thead>
@@ -162,9 +159,6 @@ function ProposalBuilder({
                       </button>
                     </form>
                   </td>
-                  <td className="py-2 pr-2 text-right tabular-nums text-gray-600">
-                    {formatMarkup(markupPercent(line))}
-                  </td>
                   <td className="py-2 pr-2 text-right tabular-nums">{formatCents(lineClientTotalCents(line))}</td>
                 </tr>
               ))}
@@ -181,7 +175,7 @@ function ProposalBuilder({
             <thead>
               <tr className="border-b text-left">
                 <th className="py-2 pr-2">Description</th>
-                <th className="py-2 pr-2 text-right">Qty</th>
+                <th className="py-2 pr-2 text-right">Hours</th>
                 <th className="py-2 pr-2 text-right">Rate</th>
                 <th className="py-2 pr-2 text-right">Amount</th>
                 <th className="py-2"></th>
@@ -242,7 +236,7 @@ function ProposalBuilder({
           className="grid max-w-2xl grid-cols-[3fr_0.8fr_1fr_auto] items-center gap-2"
         >
           <input name="description" required placeholder="Labor description" className="rounded border px-3 py-2 text-sm" />
-          <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="rounded border px-2 py-2 text-right text-sm" />
+          <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" placeholder="Hours" title="Hours" className="rounded border px-2 py-2 text-right text-sm" />
           <input name="clientUnitPrice" type="number" step="0.01" min="0" placeholder="Rate" className="rounded border px-2 py-2 text-right text-sm" />
           <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
             Add labor
