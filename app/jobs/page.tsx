@@ -98,6 +98,11 @@ export default async function JobsPage() {
                       <a href={`/jobs/${job.id}/review`} className="text-blue-600 hover:underline">
                         Review
                       </a>
+                      {canCreate && (
+                        <a href={`/jobs/${job.id}/client`} className="text-blue-600 hover:underline">
+                          Client
+                        </a>
+                      )}
                     </span>
                   )}
                 </td>
