@@ -1,0 +1,1 @@
+ALTER TABLE "jobs" ADD COLUMN "deposit_amount" numeric(12, 2);
