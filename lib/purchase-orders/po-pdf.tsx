@@ -1,0 +1,130 @@
+import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
+import {
+  formatCents,
+  poLineTotalCents,
+  poTotalCents,
+  type PurchaseOrderWithLines,
+} from '@/lib/purchase-orders/queries';
+
+/**
+ * The branded Purchase Order PDF (ADR 0009). The PDF is a rendering of stored
+ * data — the PO's lines and wholesale costs as entered. Crucially it shows
+ * **wholesale cost only**: never labor, client prices, or discounts (ADR 0001).
+ * The total is derived here exactly as on screen, so editing a line and
+ * regenerating produces an updated PDF.
+ */
+
+const BRAND = {
+  company: 'Robust',
+  tagline: 'Audio / Visual Installation',
+} as const;
+
+const styles = StyleSheet.create({
+  page: { paddingVertical: 40, paddingHorizontal: 44, fontSize: 10, color: '#1f2937', fontFamily: 'Helvetica' },
+  brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
+  company: { fontSize: 22, fontFamily: 'Helvetica-Bold', color: '#1d4ed8' },
+  tagline: { fontSize: 9, color: '#6b7280', marginTop: 2 },
+  docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold', textAlign: 'right' },
+  docMeta: { fontSize: 9, color: '#6b7280', textAlign: 'right', marginTop: 2 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
+  block: { maxWidth: '48%' },
+  label: { fontSize: 8, color: '#9ca3af', textTransform: 'uppercase', marginBottom: 2 },
+  vendorName: { fontSize: 12, fontFamily: 'Helvetica-Bold' },
+  small: { fontSize: 9, color: '#6b7280', marginTop: 1 },
+  headRow: { flexDirection: 'row', borderBottomWidth: 1.5, borderBottomColor: '#9ca3af', paddingBottom: 4, marginTop: 8 },
+  head: { fontFamily: 'Helvetica-Bold', fontSize: 8, color: '#6b7280', textTransform: 'uppercase' },
+  row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#e5e7eb', paddingVertical: 5 },
+  cDesc: { flex: 4, paddingRight: 6 },
+  cModel: { flex: 2, paddingRight: 6, color: '#6b7280' },
+  cNum: { flex: 1.2, textAlign: 'right' },
+  cMoney: { flex: 1.6, textAlign: 'right' },
+  empty: { color: '#9ca3af', fontStyle: 'italic', paddingVertical: 5 },
+  totals: { marginTop: 18, marginLeft: 'auto', width: '50%' },
+  grandRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    marginTop: 4,
+    borderTopWidth: 1.5,
+    borderTopColor: '#1f2937',
+  },
+  grandLabel: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
+  grandValue: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
+  statusTag: { fontSize: 9, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', marginTop: 2 },
+  footer: { position: 'absolute', bottom: 28, left: 44, right: 44, fontSize: 8, color: '#9ca3af', textAlign: 'center' },
+});
+
+export function PurchaseOrderDocument({ po }: { po: PurchaseOrderWithLines }) {
+  const total = poTotalCents(po.lines);
+  const issued = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  return (
+    <Document title={`Purchase Order — ${po.vendor.name}`} author={BRAND.company}>
+      <Page size="LETTER" style={styles.page}>
+        <View style={styles.brandRow}>
+          <View>
+            <Text style={styles.company}>{BRAND.company}</Text>
+            <Text style={styles.tagline}>{BRAND.tagline}</Text>
+          </View>
+          <View>
+            <Text style={styles.docTitle}>PURCHASE ORDER</Text>
+            <Text style={styles.docMeta}>{issued}</Text>
+            <Text style={styles.statusTag}>{po.status}</Text>
+          </View>
+        </View>
+
+        <View style={styles.metaRow}>
+          <View style={styles.block}>
+            <Text style={styles.label}>Vendor</Text>
+            <Text style={styles.vendorName}>{po.vendor.name}</Text>
+            {po.vendor.email && <Text style={styles.small}>{po.vendor.email}</Text>}
+            {po.vendor.phone && <Text style={styles.small}>{po.vendor.phone}</Text>}
+          </View>
+          <View style={[styles.block, { alignItems: 'flex-end' }]}>
+            <Text style={styles.label}>Job</Text>
+            <Text style={styles.small}>{po.job.client?.name ?? '—'}</Text>
+          </View>
+        </View>
+
+        <View style={styles.headRow}>
+          <Text style={[styles.cDesc, styles.head]}>Description</Text>
+          <Text style={[styles.cModel, styles.head]}>Model #</Text>
+          <Text style={[styles.cNum, styles.head]}>Qty</Text>
+          <Text style={[styles.cMoney, styles.head]}>Unit Cost</Text>
+          <Text style={[styles.cMoney, styles.head]}>Amount</Text>
+        </View>
+        {po.lines.length === 0 ? (
+          <Text style={styles.empty}>No lines.</Text>
+        ) : (
+          po.lines.map((line) => (
+            <View key={line.id} style={styles.row} wrap={false}>
+              <Text style={styles.cDesc}>{line.description}</Text>
+              <Text style={styles.cModel}>{line.modelNumber ?? '—'}</Text>
+              <Text style={styles.cNum}>{Number(line.quantity)}</Text>
+              <Text style={styles.cMoney}>
+                {line.wholesaleUnitCost ? formatCents(Math.round(Number(line.wholesaleUnitCost) * 100)) : '—'}
+              </Text>
+              <Text style={styles.cMoney}>{formatCents(poLineTotalCents(line))}</Text>
+            </View>
+          ))
+        )}
+
+        <View style={styles.totals}>
+          <View style={styles.grandRow}>
+            <Text style={styles.grandLabel}>Total</Text>
+            <Text style={styles.grandValue}>${formatCents(total)}</Text>
+          </View>
+        </View>
+
+        <Text style={styles.footer} fixed>
+          {BRAND.company} · Purchase Order · wholesale costs
+        </Text>
+      </Page>
+    </Document>
+  );
+}
+
+/** Render the Purchase Order to a PDF buffer for download/email (ADR 0009). */
+export function renderPurchaseOrderPdf(po: PurchaseOrderWithLines): Promise<Buffer> {
+  return renderToBuffer(<PurchaseOrderDocument po={po} />);
+}

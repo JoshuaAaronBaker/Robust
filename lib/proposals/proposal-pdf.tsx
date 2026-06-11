@@ -1,11 +1,9 @@
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import {
   formatCents,
-  formatMarkup,
   laborLines,
   lineClientTotalCents,
   materialLines,
-  markupPercent,
   proposalTotals,
   type ProposalWithLines,
 } from '@/lib/proposals/queries';
@@ -100,7 +98,6 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
           <Text style={[styles.cModel, styles.head]}>Model #</Text>
           <Text style={[styles.cNum, styles.head]}>Qty</Text>
           <Text style={[styles.cMoney, styles.head]}>Unit Price</Text>
-          <Text style={[styles.cNum, styles.head]}>Markup</Text>
           <Text style={[styles.cMoney, styles.head]}>Amount</Text>
         </View>
         {materials.length === 0 ? (
@@ -112,7 +109,6 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
               <Text style={styles.cModel}>{line.modelNumber ?? '—'}</Text>
               <Text style={styles.cNum}>{Number(line.quantity)}</Text>
               <Text style={styles.cMoney}>{line.clientUnitPrice ? formatCents(Math.round(Number(line.clientUnitPrice) * 100)) : '—'}</Text>
-              <Text style={styles.cNum}>{formatMarkup(markupPercent(line))}</Text>
               <Text style={styles.cMoney}>{formatCents(lineClientTotalCents(line))}</Text>
             </View>
           ))
@@ -124,7 +120,7 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
             <Text style={styles.sectionTitle}>Labor</Text>
             <View style={styles.headRow}>
               <Text style={[styles.cDesc, styles.head]}>Description</Text>
-              <Text style={[styles.cNum, styles.head]}>Qty</Text>
+              <Text style={[styles.cNum, styles.head]}>Hours</Text>
               <Text style={[styles.cMoney, styles.head]}>Rate</Text>
               <Text style={[styles.cMoney, styles.head]}>Amount</Text>
             </View>
