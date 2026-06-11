@@ -274,6 +274,10 @@ export const jobs = pgTable('jobs', {
   // Stage 9 User-picker: the Approver chosen to review the Estimate (ADR 0006).
   // Holds the Approver capability; notified when the Estimate is submitted.
   approverId: uuid('approver_id').references(() => users.id),
+  // Deposit gate (ADR 0001/0005): the upfront amount the GM sets per Job (no
+  // fixed policy — typically sized to cover materials). Required to be recorded
+  // as paid before a PM can be authorized on a billable Job. Null until set.
+  depositAmount: numeric('deposit_amount', { precision: 12, scale: 2 }),
   // Provisional accounting classification (ADR 0005)
   accountingClass: accountingClassEnum('accounting_class'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
