@@ -176,9 +176,9 @@ function StageRow({
 
 function StatusBadge({ status }: { status: StageStatus }) {
   const map = {
-    completed: 'bg-green-100 text-green-800',
-    na: 'bg-gray-200 text-gray-600',
-    pending: 'bg-amber-100 text-amber-800',
+    completed: 'bg-emerald-600 text-white',
+    na: 'bg-slate-500 text-white',
+    pending: 'bg-amber-400 text-amber-950',
   } as const;
   const label = { completed: 'Completed', na: 'N/A', pending: 'Pending' }[status.state];
   return <span className={`rounded px-2 py-0.5 text-xs font-medium ${map[status.state]}`}>{label}</span>;

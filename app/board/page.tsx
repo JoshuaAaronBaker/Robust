@@ -93,7 +93,7 @@ function Card({ card }: { card: BoardCard }) {
       {card.contactName && <div className="text-xs text-gray-500">{card.contactName}</div>}
       <div className="mt-1 text-xs text-gray-500">{types || 'No type set'}</div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+        <span className="rounded bg-blue-600 px-2 py-0.5 text-xs font-medium text-white">
           {STATUS_LABELS[card.status] ?? card.status}
         </span>
         {card.pm && (

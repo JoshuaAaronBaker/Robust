@@ -74,10 +74,10 @@ export default async function JobsPage() {
                   {job.category?.name ?? '—'}
                   {job.category && (
                     <span
-                      className={`ml-2 rounded px-1 text-xs ${
+                      className={`ml-2 rounded px-1.5 py-0.5 text-xs font-medium ${
                         job.category.isBillable
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-gray-100 text-gray-600'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-500 text-white'
                       }`}
                     >
                       {job.category.isBillable ? 'Billable' : 'Non-billable'}

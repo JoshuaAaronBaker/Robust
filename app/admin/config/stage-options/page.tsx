@@ -58,7 +58,7 @@ export default async function StageOptionsPage() {
                           <button
                             type="submit"
                             disabled={i === 0}
-                            className="px-1 text-gray-500 hover:text-black disabled:opacity-25"
+                            className="px-1 text-gray-500 hover:text-blue-600 disabled:opacity-25"
                             aria-label="Move up"
                           >
                             ↑
@@ -68,7 +68,7 @@ export default async function StageOptionsPage() {
                           <button
                             type="submit"
                             disabled={i === options.length - 1}
-                            className="px-1 text-gray-500 hover:text-black disabled:opacity-25"
+                            className="px-1 text-gray-500 hover:text-blue-600 disabled:opacity-25"
                             aria-label="Move down"
                           >
                             ↓

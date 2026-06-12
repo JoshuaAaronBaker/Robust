@@ -27,9 +27,9 @@ import {
 type PurchaseOrder = Awaited<ReturnType<typeof getPurchaseOrdersForJob>>[number];
 
 const STATUS_STYLES: Record<string, string> = {
-  pending: 'bg-amber-100 text-amber-800',
-  approved: 'bg-green-100 text-green-800',
-  cancelled: 'bg-gray-200 text-gray-600',
+  pending: 'bg-amber-400 text-amber-950',
+  approved: 'bg-emerald-600 text-white',
+  cancelled: 'bg-slate-500 text-white',
 };
 
 /**
