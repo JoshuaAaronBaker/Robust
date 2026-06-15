@@ -9,6 +9,7 @@ import {
   phaseOfStage,
   stagesInPhase,
   type PhaseDefinition,
+  type PhaseKey,
   type StageDefinition,
 } from '@/lib/workflow/stages';
 import { listJobsForViewer, type JobListItem, type JobListViewer } from '@/lib/jobs/queries';
@@ -194,6 +195,18 @@ export async function getBoardForViewer(viewer: JobListViewer): Promise<BoardCol
 /** Job statuses that put a Job in the Collections phase (ADR 0001/0012). */
 const COLLECTIONS_ACTIVE = new Set(['ready_to_invoice', 'invoiced']);
 const COLLECTIONS_DONE = new Set(['paid', 'closed']);
+
+/**
+ * The single workflow phase a Job is currently in (issue #22). Collections (from
+ * job status) takes precedence; otherwise it's the phase of the furthest stage
+ * reached, defaulting to the first phase for a not-yet-started Job. Pure — used
+ * to bucket Jobs into the Dashboard's phase board.
+ */
+export function phaseForJob(curStageKey: string | null, jobStatus: string): PhaseKey {
+  if (COLLECTIONS_DONE.has(jobStatus) || COLLECTIONS_ACTIVE.has(jobStatus)) return 'collections';
+  if (curStageKey) return phaseOfStage(curStageKey) ?? 'intake_estimate';
+  return 'intake_estimate';
+}
 
 export type PhaseState = 'done' | 'current' | 'upcoming';
 export type PhaseProgress = {

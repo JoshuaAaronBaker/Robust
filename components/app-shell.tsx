@@ -123,7 +123,10 @@ function MenuIcon() {
 export function AppFrame({ user, children }: { user: ShellUser | null; children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const bare = !user || BARE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  // No user, or a stale session whose user no longer resolves to a role
+  // (e.g. the account was deleted/deactivated mid-session) → render bare.
+  const bare =
+    !user?.role || BARE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (bare) return <>{children}</>;
 
