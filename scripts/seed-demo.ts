@@ -393,7 +393,7 @@ async function main() {
       approvedAt: daysAgo(12),
     }).returning())[0];
     await tx.insert(lineItems).values([
-      matLine(est4.id, cat('98" 4K Display'), vendorByName, '1', 0, '1495.00'),
+      matLine(est4.id, cat('98" 4K Display'), vendorByName, '1', 0, '11500.00'),
       matLine(est4.id, cat('Presentation Switcher'), vendorByName, '1', 1, '4995.00'),
       matLine(est4.id, cat('Ceiling Microphone Array'), vendorByName, '1', 2, '4250.00'),
       matLine(est4.id, cat('42U AV Rack'), vendorByName, '1', 3, '1280.00'),
