@@ -6,6 +6,7 @@ import { signOut } from 'next-auth/react';
 import { Brand } from '@/components/brand';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 
 /**
@@ -172,6 +173,7 @@ export function AppFrame({ user, children }: { user: ShellUser | null; children:
             <Badge variant="brand" className="capitalize">
               {roleLabel}
             </Badge>
+            <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={() => signOut({ callbackUrl: '/login' })}>
               Sign out
             </Button>

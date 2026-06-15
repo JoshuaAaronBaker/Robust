@@ -20,7 +20,7 @@ export default async function ClientCategoriesPage() {
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">Client Categories</h1>
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-muted-foreground">
         The billable flag drives the deposit/invoice fork on every Job.
       </p>
 
@@ -51,19 +51,19 @@ export default async function ClientCategoriesPage() {
                   <label className="flex items-center gap-1">
                     <input type="checkbox" name="isBillable" defaultChecked={c.isBillable} /> Billable
                   </label>
-                  <button type="submit" className="text-blue-600 hover:underline">
+                  <button type="submit" className="text-brand hover:underline">
                     Save
                   </button>
                 </form>
               </td>
               <td className="py-2 pr-4">
-                <span className={c.isActive ? 'text-green-600' : 'text-gray-400'}>
+                <span className={c.isActive ? 'text-green-600' : 'text-muted-foreground'}>
                   {c.isActive ? 'Active' : 'Inactive'}
                 </span>
               </td>
               <td className="py-2">
                 <form action={setClientCategoryActive.bind(null, c.id, !c.isActive)}>
-                  <button type="submit" className="text-gray-500 hover:underline">
+                  <button type="submit" className="text-muted-foreground hover:underline">
                     {c.isActive ? 'Deactivate' : 'Reactivate'}
                   </button>
                 </form>
@@ -84,7 +84,7 @@ export default async function ClientCategoriesPage() {
         <label className="flex items-center gap-1 text-sm">
           <input type="checkbox" name="isBillable" defaultChecked /> Billable
         </label>
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>

@@ -21,13 +21,13 @@ export default async function EstimateTemplatesPage() {
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">Estimate Templates</h1>
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-muted-foreground">
         Reusable starter line sets, each tied to a Project and/or Production Type, used to
         seed a new Estimate. Click one to manage its lines.
       </p>
 
       {templates.length === 0 ? (
-        <p className="rounded border border-dashed p-6 text-center text-sm text-gray-500">
+        <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
           No templates yet.
         </p>
       ) : (
@@ -36,7 +36,7 @@ export default async function EstimateTemplatesPage() {
             <li key={t.id}>
               <a href={`/admin/config/estimate-templates/${t.id}`} className="flex items-center justify-between p-3 hover:bg-blue-50">
                 <span className="font-medium text-blue-700">{t.name}</span>
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-muted-foreground">
                   {[t.projectType?.name, t.productionType?.name].filter(Boolean).join(' · ') || 'Any type'}
                   {' · '}
                   {t.lines.length} {t.lines.length === 1 ? 'line' : 'lines'}
@@ -73,7 +73,7 @@ export default async function EstimateTemplatesPage() {
           </select>
         </label>
         <div>
-          <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+          <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
             Create &amp; add lines
           </button>
         </div>

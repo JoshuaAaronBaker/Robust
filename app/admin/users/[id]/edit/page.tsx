@@ -29,7 +29,7 @@ export default async function EditUserPage({ params }: { params: { id: string } 
           type="email"
           value={user.email}
           readOnly
-          className="rounded border bg-gray-50 px-3 py-2 text-sm text-gray-500"
+          className="rounded border bg-muted px-3 py-2 text-sm text-muted-foreground"
         />
         <select name="role" defaultValue={user.role} className="rounded border px-3 py-2 text-sm">
           <option value="employee">Employee</option>
@@ -43,10 +43,10 @@ export default async function EditUserPage({ params }: { params: { id: string } 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="isFinance" defaultChecked={user.isFinance} /> Finance
         </label>
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Save
         </button>
-        <a href="/admin/users" className="text-center text-sm text-gray-500 hover:underline">
+        <a href="/admin/users" className="text-center text-sm text-muted-foreground hover:underline">
           Cancel
         </a>
       </form>

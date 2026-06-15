@@ -5,20 +5,17 @@ import { PHASES } from '@/lib/workflow/stages';
 import { jobStatusLabel, jobStatusVariant } from '@/lib/jobs/status';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { JobRow } from '@/components/job-row';
+import { JobsFilters } from '@/components/jobs-filters';
 
 /**
  * The Jobs list (issue #23) — a filterable index whose rows open the Job hub.
- * Search by client + filter by phase / PM / category / status, all via GET
- * search params (server-rendered, shareable URLs, no client JS for filtering).
- * The per-row action links are gone; the whole row navigates to the hub.
- * Responsive: the table scrolls and secondary columns hide on small screens.
+ * Search by client + live filters for phase / PM / category / status, driven by
+ * URL search params (server-rendered, shareable URLs). The per-row action links
+ * are gone; the whole row navigates to the hub. Responsive: the table scrolls
+ * and secondary columns hide on small screens.
  */
 const PHASE_NAME = new Map(PHASES.map((p) => [p.key, p.name]));
-
-const selectClass =
-  'h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export default async function JobsPage({
   searchParams,
@@ -34,14 +31,18 @@ export default async function JobsPage({
 
   // Filter options derived from the viewer's Jobs (so they always have results).
   const categories = uniqueBy(
-    cards.filter((c) => c.category).map((c) => ({ id: c.categoryId, name: c.category!.name })),
-    (x) => x.id,
+    cards.filter((c) => c.category).map((c) => ({ value: c.categoryId, label: c.category!.name })),
+    (x) => x.value,
   );
   const pms = uniqueBy(
-    cards.filter((c) => c.pm).map((c) => ({ id: c.pmId as string, name: c.pm!.name ?? c.pm!.email })),
-    (x) => x.id,
+    cards.filter((c) => c.pm).map((c) => ({ value: c.pmId as string, label: c.pm!.name ?? c.pm!.email })),
+    (x) => x.value,
   );
-  const statuses = uniqueBy(cards.map((c) => c.status), (x) => x);
+  const statuses = uniqueBy(cards.map((c) => c.status), (x) => x).map((s) => ({
+    value: s,
+    label: jobStatusLabel(s),
+  }));
+  const phaseOptions = PHASES.map((p) => ({ value: p.key, label: p.name }));
 
   const q = searchParams.q?.trim().toLowerCase() ?? '';
   const filtered = cards.filter((c) => {
@@ -64,38 +65,7 @@ export default async function JobsPage({
         )}
       </div>
 
-      {/* Filter bar (GET → search params) */}
-      <form className="mb-4 flex flex-wrap items-center gap-2">
-        <Input name="q" placeholder="Search client…" defaultValue={searchParams.q ?? ''} className="w-44" />
-        <select name="phase" defaultValue={searchParams.phase ?? ''} className={selectClass}>
-          <option value="">All phases</option>
-          {PHASES.map((p) => (
-            <option key={p.key} value={p.key}>{p.name}</option>
-          ))}
-        </select>
-        <select name="status" defaultValue={searchParams.status ?? ''} className={selectClass}>
-          <option value="">All statuses</option>
-          {statuses.map((s) => (
-            <option key={s} value={s}>{jobStatusLabel(s)}</option>
-          ))}
-        </select>
-        <select name="category" defaultValue={searchParams.category ?? ''} className={selectClass}>
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        <select name="pm" defaultValue={searchParams.pm ?? ''} className={selectClass}>
-          <option value="">All PMs</option>
-          {pms.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-        <Button type="submit" variant="outline" size="sm">Filter</Button>
-        <Button asChild variant="ghost" size="sm">
-          <a href="/jobs">Clear</a>
-        </Button>
-      </form>
+      <JobsFilters phases={phaseOptions} statuses={statuses} categories={categories} pms={pms} />
 
       <p className="mb-2 text-xs text-muted-foreground">
         {filtered.length} of {cards.length} Job{cards.length === 1 ? '' : 's'}

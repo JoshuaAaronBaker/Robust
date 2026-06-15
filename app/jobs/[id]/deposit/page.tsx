@@ -60,7 +60,7 @@ function money(cents: number | null): string {
 
 function NonBillableNotice() {
   return (
-    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-gray-600">
+    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-muted-foreground">
       This is a non-billable Job — it has no deposit and begins work automatically once the
       Proposal is signed (ADR 0005).
     </section>
@@ -69,12 +69,12 @@ function NonBillableNotice() {
 
 function NotReachedNotice({ jobId }: { jobId: string }) {
   return (
-    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-gray-600">
+    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-muted-foreground">
       <p className="mb-3">
         This Job has not reached the deposit gate yet. The Client must sign the Proposal before a
         deposit can be set.
       </p>
-      <a href={`/jobs/${jobId}/client`} className="text-blue-600 hover:underline">
+      <a href={`/jobs/${jobId}/client`} className="text-brand hover:underline">
         Go to Client Action →
       </a>
     </section>
@@ -84,7 +84,7 @@ function NotReachedNotice({ jobId }: { jobId: string }) {
 function DepositPaidBanner({ deposit }: { deposit: DepositView }) {
   const at = deposit.depositPayment?.receivedAt;
   return (
-    <section className="rounded border border-green-300 bg-green-50 p-4">
+    <section className="rounded border border-emerald-600/40 bg-emerald-500/10 p-4">
       <p className="text-sm font-medium text-green-800">
         Deposit of {money(Math.round(Number(deposit.depositAmount ?? 0) * 100))} recorded
         {at ? ` on ${at.toLocaleDateString()}` : ''} — the Job is in progress and the PM can be
@@ -105,13 +105,13 @@ function SetDepositAmount({ deposit }: { deposit: DepositView }) {
   return (
     <section className="rounded border p-4">
       <StageHeading>Deposit amount</StageHeading>
-      <p className="mb-3 text-sm text-gray-600">
+      <p className="mb-3 text-sm text-muted-foreground">
         Project total (per Proposal):{' '}
         <span className="font-medium">{money(deposit.proposalGrandTotalCents)}</span>. Set the
         deposit to request from the Client — typically enough to cover materials.
       </p>
       <form action={setDepositAmount.bind(null, job.id)} className="flex items-center gap-2">
-        <span className="text-sm text-gray-500">$</span>
+        <span className="text-sm text-muted-foreground">$</span>
         <input
           name="depositAmount"
           type="number"
@@ -121,12 +121,12 @@ function SetDepositAmount({ deposit }: { deposit: DepositView }) {
           disabled={paid}
           defaultValue={deposit.depositAmount ?? ''}
           placeholder="0.00"
-          className="w-40 rounded border px-3 py-2 text-sm disabled:bg-gray-100"
+          className="w-40 rounded border px-3 py-2 text-sm disabled:bg-muted"
         />
         <button
           type="submit"
           disabled={paid}
-          className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-40"
+          className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90 disabled:opacity-40"
         >
           {deposit.depositAmount ? 'Update' : 'Set'}
         </button>
@@ -142,13 +142,13 @@ function DepositInvoice({ deposit }: { deposit: DepositView }) {
   return (
     <section className="rounded border p-4">
       <StageHeading>Deposit Invoice</StageHeading>
-      <p className="mb-3 text-sm text-gray-600">
+      <p className="mb-3 text-sm text-muted-foreground">
         Generate a branded Deposit Invoice derived from the Proposal amounts.
       </p>
       {ready ? (
         <a
           href={`/jobs/${job.id}/deposit/invoice`}
-          className="inline-block rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+          className="inline-block rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"
         >
           Download Deposit Invoice PDF
         </a>
@@ -171,7 +171,7 @@ function RecordPayment({ deposit }: { deposit: DepositView }) {
         <p className="text-sm text-amber-700">Set the deposit amount before recording payment.</p>
       ) : (
         <>
-          <p className="mb-3 text-sm text-gray-600">
+          <p className="mb-3 text-sm text-muted-foreground">
             Record the deposit of{' '}
             <span className="font-medium">
               {money(Math.round(Number(deposit.depositAmount) * 100))}
@@ -199,7 +199,7 @@ function AuthorizePm({ deposit }: { deposit: DepositView }) {
   return (
     <section className="rounded border p-4">
       <StageHeading>
-        <span className="text-gray-400">17.</span> Authorize Project Manager
+        <span className="text-muted-foreground">17.</span> Authorize Project Manager
       </StageHeading>
       {unblocked ? (
         <form action={authorizePm.bind(null, job.id)} className="grid max-w-md gap-2">
@@ -210,7 +210,7 @@ function AuthorizePm({ deposit }: { deposit: DepositView }) {
           />
           <button
             type="submit"
-            className="justify-self-start rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+            className="justify-self-start rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"
           >
             Authorize PM &amp; start Job
           </button>

@@ -59,12 +59,12 @@ export default async function ProposalPage({ params }: { params: { id: string } 
 
 function NoEstimate({ jobId }: { jobId: string }) {
   return (
-    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-gray-600">
+    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-muted-foreground">
       <p className="mb-3">
         This Job has no Estimate yet. The Proposal&apos;s material lines come from the Estimate, so build
         the Estimate first.
       </p>
-      <a href={`/jobs/${jobId}/estimate`} className="text-blue-600 hover:underline">
+      <a href={`/jobs/${jobId}/estimate`} className="text-brand hover:underline">
         Go to the Estimate →
       </a>
     </section>
@@ -74,12 +74,12 @@ function NoEstimate({ jobId }: { jobId: string }) {
 function CreateProposal({ jobId }: { jobId: string }) {
   return (
     <section className="max-w-xl">
-      <p className="mb-4 text-sm text-gray-600">
+      <p className="mb-4 text-sm text-muted-foreground">
         No Proposal yet. Create one to set client prices on the Estimate&apos;s materials, add Labor, and
         generate the client-facing PDF.
       </p>
       <form action={createProposal.bind(null, jobId)}>
-        <button type="submit" className="rounded bg-blue-600 px-5 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-5 py-2 text-sm text-white hover:bg-primary/90">
           Create Proposal
         </button>
       </form>
@@ -107,7 +107,7 @@ function ProposalBuilder({
       <div>
         <h2 className="mb-2 font-semibold">Materials</h2>
         {materials.length === 0 ? (
-          <p className="rounded border border-dashed p-6 text-center text-sm text-gray-500">
+          <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
             The Estimate has no material lines yet. Add them on the Estimate.
           </p>
         ) : (
@@ -126,9 +126,9 @@ function ProposalBuilder({
               {materials.map((line) => (
                 <tr key={line.id} className="border-b align-middle">
                   <td className="py-2 pr-2">{line.description}</td>
-                  <td className="py-2 pr-2 text-gray-500">{line.modelNumber ?? '—'}</td>
+                  <td className="py-2 pr-2 text-muted-foreground">{line.modelNumber ?? '—'}</td>
                   <td className="py-2 pr-2 text-right tabular-nums">{Number(line.quantity)}</td>
-                  <td className="py-2 pr-2 text-right tabular-nums text-gray-500">
+                  <td className="py-2 pr-2 text-right tabular-nums text-muted-foreground">
                     {line.wholesaleUnitCost ?? '—'}
                   </td>
                   <td className="py-2 pr-2 text-right">
@@ -145,7 +145,7 @@ function ProposalBuilder({
                         placeholder="0.00"
                         className="w-24 rounded border px-2 py-1 text-right"
                       />
-                      <button type="submit" className="text-blue-600 hover:underline">
+                      <button type="submit" className="text-brand hover:underline">
                         Save
                       </button>
                     </form>
@@ -205,12 +205,12 @@ function ProposalBuilder({
                           className="rounded border px-2 py-1 text-right"
                         />
                         <span className="text-right tabular-nums">{formatCents(lineClientTotalCents(line))}</span>
-                        <button type="submit" className="text-blue-600 hover:underline">
+                        <button type="submit" className="text-brand hover:underline">
                           Save
                         </button>
                       </form>
                       <form action={deleteLaborLine.bind(null, line.id, jobId)}>
-                        <button type="submit" className="text-red-600 hover:underline">
+                        <button type="submit" className="text-destructive hover:underline">
                           Delete
                         </button>
                       </form>
@@ -229,7 +229,7 @@ function ProposalBuilder({
           <input name="description" required placeholder="Labor description" className="rounded border px-3 py-2 text-sm" />
           <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" placeholder="Hours" title="Hours" className="rounded border px-2 py-2 text-right text-sm" />
           <input name="clientUnitPrice" type="number" step="0.01" min="0" placeholder="Rate" className="rounded border px-2 py-2 text-right text-sm" />
-          <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+          <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
             Add labor
           </button>
         </form>
@@ -241,11 +241,11 @@ function ProposalBuilder({
       {/* Totals — all derived */}
       <div className="ml-auto w-full max-w-xs text-sm">
         <div className="flex justify-between py-1">
-          <span className="text-gray-600">Materials</span>
+          <span className="text-muted-foreground">Materials</span>
           <span className="tabular-nums">{formatCents(totals.materialsCents)}</span>
         </div>
         <div className="flex justify-between py-1">
-          <span className="text-gray-600">Labor</span>
+          <span className="text-muted-foreground">Labor</span>
           <span className="tabular-nums">{formatCents(totals.laborCents)}</span>
         </div>
         {totals.discountCents > 0 && (
@@ -254,7 +254,7 @@ function ProposalBuilder({
             <span className="tabular-nums">−{formatCents(totals.discountCents)}</span>
           </div>
         )}
-        <div className="mt-1 flex justify-between border-t-2 border-gray-800 py-2 text-base font-semibold">
+        <div className="mt-1 flex justify-between border-t-2 border-foreground py-2 text-base font-semibold">
           <span>Total</span>
           <span className="tabular-nums">${formatCents(totals.grandTotalCents)}</span>
         </div>
@@ -264,7 +264,7 @@ function ProposalBuilder({
       <div className="border-t pt-6">
         <a
           href={`/jobs/${jobId}/proposal/pdf`}
-          className="inline-block rounded bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="inline-block rounded bg-primary px-5 py-2 text-sm font-medium text-white hover:bg-primary/90"
         >
           Download Proposal PDF
         </a>
@@ -315,7 +315,7 @@ function Discount({
           placeholder="Value"
           className="w-28 rounded border px-2 py-2 text-right text-sm"
         />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Apply
         </button>
       </form>

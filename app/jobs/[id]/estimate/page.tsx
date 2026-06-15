@@ -54,7 +54,7 @@ async function CreateEstimate({
 
   return (
     <section className="max-w-xl">
-      <p className="mb-4 text-sm text-gray-600">
+      <p className="mb-4 text-sm text-muted-foreground">
         No Estimate yet. Start one from scratch, or seed it from a matching Estimate Template.
       </p>
       <form action={createEstimate.bind(null, job.id)} className="grid gap-3">
@@ -70,7 +70,7 @@ async function CreateEstimate({
           </select>
         </label>
         <div>
-          <button type="submit" className="rounded bg-blue-600 px-5 py-2 text-sm text-white hover:bg-blue-700">
+          <button type="submit" className="rounded bg-primary px-5 py-2 text-sm text-white hover:bg-primary/90">
             Create Estimate
           </button>
         </div>
@@ -107,7 +107,7 @@ async function EstimateBuilder({
   return (
     <section>
       {estimate.lineItems.length === 0 ? (
-        <p className="rounded border border-dashed p-6 text-center text-sm text-gray-500">
+        <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
           No lines yet — add some below.
         </p>
       ) : (
@@ -140,19 +140,19 @@ async function EstimateBuilder({
                       <input name="quantity" type="number" step="0.01" min="0" defaultValue={line.quantity} className="rounded border px-2 py-1 text-right" />
                       <input name="wholesaleUnitCost" type="number" step="0.01" min="0" defaultValue={line.wholesaleUnitCost ?? ''} placeholder="0.00" className="rounded border px-2 py-1 text-right" />
                       <span className="text-right tabular-nums">{formatCents(lineTotalCents(line))}</span>
-                      <button type="submit" className="text-blue-600 hover:underline">
+                      <button type="submit" className="text-brand hover:underline">
                         Save
                       </button>
                     </form>
                     {!line.catalogItemId && (
                       <form action={saveLineToCatalog.bind(null, line.id, jobId)}>
-                        <button type="submit" className="whitespace-nowrap text-gray-500 hover:underline" title="Save this off-catalog item to the Catalog">
+                        <button type="submit" className="whitespace-nowrap text-muted-foreground hover:underline" title="Save this off-catalog item to the Catalog">
                           → Catalog
                         </button>
                       </form>
                     )}
                     <form action={deleteEstimateLine.bind(null, line.id, jobId)}>
-                      <button type="submit" className="text-red-600 hover:underline">
+                      <button type="submit" className="text-destructive hover:underline">
                         Delete
                       </button>
                     </form>
@@ -188,7 +188,7 @@ async function EstimateBuilder({
           ))}
         </select>
         <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="w-20 rounded border px-2 py-2 text-right text-sm" />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>
@@ -203,7 +203,7 @@ async function EstimateBuilder({
         </select>
         <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="rounded border px-2 py-2 text-right text-sm" />
         <input name="wholesaleUnitCost" type="number" step="0.01" min="0" placeholder="0.00" className="rounded border px-2 py-2 text-right text-sm" />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>

@@ -54,7 +54,7 @@ export default async function StagesPage({ params }: { params: { id: string } })
       </p>
 
       {!canAct && (
-        <p className="mb-6 rounded border border-dashed p-3 text-sm text-gray-500">
+        <p className="mb-6 rounded border border-dashed p-3 text-sm text-muted-foreground">
           You can view this Job&apos;s workflow but only its assigned PM (or an Admin) can record stages.
         </p>
       )}
@@ -106,23 +106,23 @@ function StageRow({
   const { stage } = status;
   const border =
     status.state === 'completed'
-      ? 'border-green-300 bg-green-50'
+      ? 'border-emerald-600/40 bg-emerald-500/10'
       : status.state === 'na'
-        ? 'border-gray-200 bg-gray-50'
-        : 'border-gray-200';
+        ? 'border-border bg-muted'
+        : 'border-border';
 
   return (
     <li className={`rounded border p-4 ${border}`}>
       <div className="flex items-start justify-between gap-4">
         <h2 className="font-semibold">
-          <span className="text-gray-400">{stage.number}.</span> {stage.name}
+          <span className="text-muted-foreground">{stage.number}.</span> {stage.name}
         </h2>
         <StatusBadge status={status} />
       </div>
 
       {/* History for a recorded stage (immutable) */}
       {status.state !== 'pending' && (
-        <div className="mt-2 text-sm text-gray-600">
+        <div className="mt-2 text-sm text-muted-foreground">
           {status.state === 'completed' && status.completedAt && (
             <span>
               Completed {status.completedAt.toLocaleDateString()} by{' '}
@@ -137,7 +137,7 @@ function StageRow({
           {status.selections.length > 0 && (
             <span> · {status.selections.join(', ')}</span>
           )}
-          {status.note && <p className="mt-1 italic text-gray-500">“{status.note}”</p>}
+          {status.note && <p className="mt-1 italic text-muted-foreground">“{status.note}”</p>}
         </div>
       )}
 
@@ -162,7 +162,7 @@ function StageRow({
             />
             <button
               type="submit"
-              className="justify-self-start rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700"
+              className="justify-self-start rounded bg-primary px-4 py-1.5 text-sm text-white hover:bg-primary/90"
             >
               Mark complete
             </button>
@@ -173,7 +173,7 @@ function StageRow({
               placeholder="Reason (optional)"
               className="flex-1 rounded border px-2 py-1 text-sm"
             />
-            <button type="submit" className="rounded border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100">
+            <button type="submit" className="rounded border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted">
               Mark N/A
             </button>
           </form>
@@ -181,7 +181,7 @@ function StageRow({
       )}
 
       {status.state === 'pending' && !canAct && (
-        <p className="mt-2 text-sm italic text-gray-400">Pending</p>
+        <p className="mt-2 text-sm italic text-muted-foreground">Pending</p>
       )}
     </li>
   );
