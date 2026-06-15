@@ -44,11 +44,11 @@ export default async function UsersPage() {
               </td>
               <td className="py-2 pr-4 capitalize">{u.role.replace('_', ' ')}</td>
               <td className="py-2 pr-4">
-                {u.isApprover && <span className="mr-1 rounded bg-yellow-100 px-1 text-xs">Approver</span>}
-                {u.isFinance && <span className="rounded bg-green-100 px-1 text-xs">Finance</span>}
+                {u.isApprover && <span className="mr-1 rounded bg-violet-600 px-1.5 py-0.5 text-xs font-medium text-white">Approver</span>}
+                {u.isFinance && <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-xs font-medium text-white">Finance</span>}
               </td>
               <td className="py-2 pr-4">
-                <span className={u.isActive ? 'text-green-600' : 'text-gray-400'}>
+                <span className={u.isActive ? 'font-medium text-emerald-600' : 'text-gray-400'}>
                   {u.isActive ? 'Active' : 'Inactive'}
                 </span>
               </td>

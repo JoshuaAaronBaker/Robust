@@ -681,3 +681,14 @@ export const stageRecordsRelations = relations(stageRecords, ({ one, many }) => 
   }),
   selections: many(stageRecordSelections),
 }));
+
+export const stageRecordSelectionsRelations = relations(stageRecordSelections, ({ one }) => ({
+  stageRecord: one(stageRecords, {
+    fields: [stageRecordSelections.stageRecordId],
+    references: [stageRecords.id],
+  }),
+  option: one(stageOptions, {
+    fields: [stageRecordSelections.optionId],
+    references: [stageOptions.id],
+  }),
+}));

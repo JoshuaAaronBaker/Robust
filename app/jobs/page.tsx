@@ -29,14 +29,19 @@ export default async function JobsPage() {
     <main className="mx-auto max-w-5xl p-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-bold">Jobs</h1>
-        {canCreate && (
-          <a
-            href="/jobs/new"
-            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
-          >
-            New Job
+        <div className="flex items-center gap-3">
+          <a href="/board" className="text-sm text-blue-600 hover:underline">
+            Board view →
           </a>
-        )}
+          {canCreate && (
+            <a
+              href="/jobs/new"
+              className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+            >
+              New Job
+            </a>
+          )}
+        </div>
       </div>
 
       {jobs.length === 0 ? (
@@ -69,10 +74,10 @@ export default async function JobsPage() {
                   {job.category?.name ?? '—'}
                   {job.category && (
                     <span
-                      className={`ml-2 rounded px-1 text-xs ${
+                      className={`ml-2 rounded px-1.5 py-0.5 text-xs font-medium ${
                         job.category.isBillable
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-gray-100 text-gray-600'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-500 text-white'
                       }`}
                     >
                       {job.category.isBillable ? 'Billable' : 'Non-billable'}
@@ -84,8 +89,13 @@ export default async function JobsPage() {
                 <td className="py-2 pr-4">{job.pm?.name ?? job.pm?.email ?? '—'}</td>
                 <td className="py-2 pr-4">{STATUS_LABELS[job.status] ?? job.status}</td>
                 <td className="py-2">
-                  {(canCreate || canCollect || isApprover || isFinance) && (
-                    <span className="flex gap-3">
+                  <span className="flex gap-3">
+                    {/* Stages is visible to every viewer who can see the Job */}
+                    <a href={`/jobs/${job.id}/stages`} className="text-blue-600 hover:underline">
+                      Stages
+                    </a>
+                    {(canCreate || canCollect || isApprover || isFinance) && (
+                      <>
                       {canCreate && (
                         <>
                           <a href={`/jobs/${job.id}/estimate`} className="text-blue-600 hover:underline">
@@ -117,8 +127,9 @@ export default async function JobsPage() {
                           POs
                         </a>
                       )}
-                    </span>
-                  )}
+                      </>
+                    )}
+                  </span>
                 </td>
               </tr>
             ))}

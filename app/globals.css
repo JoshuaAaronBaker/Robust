@@ -2,16 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Light theme, app-wide. The page sits on a very light grey so the white cards
+ * and bordered sections lift off the background; text is a strong near-black for
+ * readability. We intentionally do NOT follow the OS dark-mode preference — the
+ * UI is built around light cards, and flipping only the body colors made
+ * headings unreadable on those cards. One theme, tuned for contrast.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #f3f4f6; /* very light grey (gray-100) */
+  --foreground: #111827; /* near-black (gray-900) */
 }
 
 body {
@@ -21,12 +21,12 @@ body {
 }
 
 @layer base {
-  /* Form controls render on white cards app-wide, so pin their text dark
-     regardless of the OS dark-mode preference (which only flips body colors). */
+  /* Form controls render on white cards app-wide; pin their text near-black so
+     entered values are always legible. */
   input,
   select,
   textarea {
-    color: #171717;
+    color: #111827;
   }
 
   /* Default placeholders are too faint to read — use a solid gray-500. The
