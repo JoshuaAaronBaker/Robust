@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { jobs, purchaseOrders, stageRecords } from '@/lib/db/schema';
 import { desc, eq, inArray, type SQL } from 'drizzle-orm';
-import { listJobsForViewer, type JobListItem } from '@/lib/jobs/queries';
+import { listJobsForViewer, type JobListItem, type JobListViewer } from '@/lib/jobs/queries';
 import { currentStageKey, phaseForJob } from '@/lib/workflow/stage-tracking';
 import { PHASES, type PhaseDefinition, type PhaseKey } from '@/lib/workflow/stages';
 
@@ -54,10 +54,14 @@ export type Dashboard = {
   };
 };
 
-export async function getDashboardForViewer(viewer: DashboardViewer): Promise<Dashboard> {
+/**
+ * Role-scoped Jobs augmented with their current workflow phase (issue #22/#23).
+ * Shared by the Dashboard (phase board) and the Jobs list (phase filter). One
+ * batched stage-record read regardless of Job count.
+ */
+export async function getJobCardsForViewer(viewer: JobListViewer): Promise<DashboardCard[]> {
   const visible = await listJobsForViewer(viewer);
 
-  // Batch the stage records for the visible Jobs and reduce to a current stage.
   const stageByJob = new Map<string, string[]>();
   if (visible.length > 0) {
     const recs = await db
@@ -71,10 +75,14 @@ export async function getDashboardForViewer(viewer: DashboardViewer): Promise<Da
     }
   }
 
-  const cards: DashboardCard[] = visible.map((job) => ({
+  return visible.map((job) => ({
     ...job,
     phaseKey: phaseForJob(currentStageKey(stageByJob.get(job.id) ?? []), job.status),
   }));
+}
+
+export async function getDashboardForViewer(viewer: DashboardViewer): Promise<Dashboard> {
+  const cards = await getJobCardsForViewer({ id: viewer.id, role: viewer.role });
 
   const board: PhaseColumn[] = PHASES.map((phase) => ({
     phase,
