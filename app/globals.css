@@ -3,36 +3,63 @@
 @tailwind utilities;
 
 /*
- * Light theme, app-wide. The page sits on a very light grey so the white cards
- * and bordered sections lift off the background; text is a strong near-black for
- * readability. We intentionally do NOT follow the OS dark-mode preference — the
- * UI is built around light cards, and flipping only the body colors made
- * headings unreadable on those cards. One theme, tuned for contrast.
+ * RAVE design tokens (issue #18, ADR 0015). One light theme — the UI is built
+ * around light cards on a soft grey canvas, so we do NOT follow the OS dark-mode
+ * preference. Colours are HSL channels consumed as hsl(var(--token)) by the
+ * Tailwind theme.
+ *
+ * Brand: RAVE = Robust Audio Visual Engineering. The bright logo orange
+ * (--brand, ~#F15A29) is used for the brand mark, focus rings, active nav, and
+ * accents. --primary is a deepened orange so white button text meets WCAG AA
+ * contrast (~5:1); it still reads as the RAVE orange family.
  */
-:root {
-  --background: #f3f4f6; /* very light grey (gray-100) */
-  --foreground: #111827; /* near-black (gray-900) */
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer base {
-  /* Form controls render on white cards app-wide; pin their text near-black so
-     entered values are always legible. */
-  input,
-  select,
-  textarea {
-    color: #111827;
+  :root {
+    --background: 220 14% 96%; /* soft grey canvas */
+    --foreground: 222 47% 11%; /* near-black, strong readability */
+
+    --card: 0 0% 100%; /* white cards lift off the canvas */
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 18 88% 40%; /* deepened RAVE orange — AA with white text */
+    --primary-foreground: 0 0% 100%;
+
+    --brand: 15 88% 55%; /* bright logo orange — accents, rings, active nav */
+    --brand-foreground: 0 0% 100%;
+
+    --secondary: 220 14% 92%;
+    --secondary-foreground: 222 47% 14%;
+
+    --muted: 220 14% 93%;
+    --muted-foreground: 220 9% 40%; /* readable secondary text */
+
+    --accent: 24 100% 95%; /* subtle orange tint for hover surfaces */
+    --accent-foreground: 18 88% 32%;
+
+    --destructive: 0 72% 45%; /* red, AA with white */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 13% 88%;
+    --input: 220 13% 85%;
+    --ring: 15 88% 55%; /* brand orange focus ring */
+
+    --radius: 0.5rem;
   }
 
-  /* Default placeholders are too faint to read — use a solid gray-500. The
-     opacity reset is for Firefox, which dims placeholders by default. */
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  /* Placeholders legible (muted-foreground); opacity reset for Firefox. */
   ::placeholder {
-    color: #6b7280;
+    color: hsl(var(--muted-foreground));
     opacity: 1;
   }
 }

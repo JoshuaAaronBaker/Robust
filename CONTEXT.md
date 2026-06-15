@@ -3,6 +3,19 @@
 The shared language for a system that tracks the lifecycle of audio/visual
 installation **Jobs** from client request through to payment collection.
 
+## Brand
+
+**RAVE** — **R**obust **A**udio **V**isual **E**ngineering — is the company brand
+this app is presented under (bright-orange logo, light wordmark, black tagline).
+The UI, login, and PDF letterheads carry the RAVE mark; the brand colour is the
+RAVE orange. The design system (app shell + shadcn/ui + CSS-variable tokens) is
+recorded in ADR 0015.
+
+Note: "RAVE" is **also** the name of the legacy order/PO software this app
+replaced (ADR 0004). The brand and the legacy software are distinct — adopting the
+RAVE brand does not reopen ADR 0004, which still governs dropping references to
+the old *software* in workflow step names.
+
 ## Language
 
 **Job**:
