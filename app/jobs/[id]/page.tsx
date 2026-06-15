@@ -3,11 +3,14 @@ import { jobs } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { getJobPhaseProgress, type PhaseProgress } from '@/lib/workflow/stage-tracking';
+import { cn } from '@/lib/utils';
 
 /**
- * The Job hub Overview tab (issue #20) — a summary of the Job's key facts. The
- * workflow phase progress bar + next-action lands here in #21; for now this is
- * the intake contact, assignment, and classification at a glance.
+ * The Job hub Overview tab (issue #20/#21) — a workflow phase progress bar with
+ * the current stage + next-action CTA, then the Job's key facts (intake contact,
+ * assignment, classification).
  */
 export default async function JobOverviewPage({ params }: { params: { id: string } }) {
   const job = await db.query.jobs.findFirst({
@@ -16,10 +19,40 @@ export default async function JobOverviewPage({ params }: { params: { id: string
   });
   if (!job) notFound();
 
+  const progress = await getJobPhaseProgress(job.id, job.status);
   const person = (u: { name: string | null; email: string } | null) => u?.name ?? u?.email ?? '—';
 
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-8">
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Workflow</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-1 sm:flex-row sm:gap-2">
+            {progress.phases.map((p) => (
+              <PhaseSegment key={p.phase.key} p={p} />
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
+            {progress.collectionsDone ? (
+              <span className="font-medium text-emerald-700">All workflow stages complete.</span>
+            ) : (
+              <>
+                <span className="text-muted-foreground">Current stage:</span>
+                <span className="font-medium">{progress.currentStage?.name ?? 'Not started'}</span>
+                {progress.nextPendingStage && (
+                  <span className="text-muted-foreground">· Next: {progress.nextPendingStage.name}</span>
+                )}
+                <Button asChild size="sm" variant="outline" className="ml-auto">
+                  <a href={`/jobs/${job.id}/stages`}>Go to Stages</a>
+                </Button>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
@@ -69,6 +102,29 @@ export default async function JobOverviewPage({ params }: { params: { id: string
         )}
       </div>
     </main>
+  );
+}
+
+function PhaseSegment({ p }: { p: PhaseProgress }) {
+  const style =
+    p.state === 'done'
+      ? 'bg-emerald-600 text-white'
+      : p.state === 'current'
+        ? 'bg-brand text-brand-foreground'
+        : 'bg-muted text-muted-foreground';
+  return (
+    <div className={cn('flex-1 rounded-md px-3 py-2', style)}>
+      <div className="text-xs font-semibold">{p.phase.name}</div>
+      <div className="text-[11px] opacity-90">
+        {p.phase.stageBacked
+          ? `${p.completed}/${p.total} stages`
+          : p.state === 'done'
+            ? 'Complete'
+            : p.state === 'current'
+              ? 'In progress'
+              : '—'}
+      </div>
+    </div>
   );
 }
 

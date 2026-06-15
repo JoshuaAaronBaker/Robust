@@ -21,7 +21,13 @@ import {
 import { and, eq, inArray } from 'drizzle-orm';
 import pool, { db } from '@/lib/db';
 import { completeStage, markStageNotApplicable } from '@/lib/actions/stages';
-import { getStageTrackerForJob, getBoardForViewer, currentStageKey } from '@/lib/workflow/stage-tracking';
+import {
+  getStageTrackerForJob,
+  getBoardForViewer,
+  currentStageKey,
+  getJobPhaseProgress,
+} from '@/lib/workflow/stage-tracking';
+import { PHASES, STAGES, phaseOfStage, stagesInPhase } from '@/lib/workflow/stages';
 
 const TAG = 'Stages Integration';
 
@@ -182,5 +188,48 @@ describe('Job stage tracking + Kanban position (issue #11)', () => {
     expect(currentStageKey([])).toBeNull();
     expect(currentStageKey(['select_category', 'incoming_job'])).toBe('select_category');
     expect(currentStageKey(['conduct_installation', 'incoming_job'])).toBe('conduct_installation');
+  });
+});
+
+describe('Phase model + progress (issue #21)', () => {
+  it('maps every stage to a phase, with correct per-phase counts', () => {
+    for (const s of STAGES) expect(s.phase).toBeTruthy();
+    expect(stagesInPhase('intake_estimate')).toHaveLength(12);
+    expect(stagesInPhase('client_action')).toHaveLength(3);
+    expect(stagesInPhase('work_installation')).toHaveLength(10);
+    expect(PHASES).toHaveLength(4);
+    expect(PHASES[3].key).toBe('collections');
+    expect(PHASES[3].stageBacked).toBe(false);
+    expect(phaseOfStage('incoming_job')).toBe('intake_estimate');
+    expect(phaseOfStage('notify_client')).toBe('client_action');
+    expect(phaseOfStage('completion')).toBe('work_installation');
+  });
+
+  it('derives the current phase from the furthest stage reached', async () => {
+    await db.insert(stageRecords).values([
+      { stageKey: 'incoming_job', jobId, completedAt: new Date(), completedById: pmId },
+      { stageKey: 'authorizing_project_manager', jobId, completedAt: new Date(), completedById: pmId },
+    ]);
+    const p = await getJobPhaseProgress(jobId, 'in_progress');
+    const state = Object.fromEntries(p.phases.map((x) => [x.phase.key, x.state]));
+    expect(state.intake_estimate).toBe('done');
+    expect(state.client_action).toBe('done');
+    expect(state.work_installation).toBe('current');
+    expect(state.collections).toBe('upcoming');
+    expect(p.currentStage?.stageKey).toBe('authorizing_project_manager');
+    // First not-yet-recorded stage in order is select_category (#2).
+    expect(p.nextPendingStage?.stageKey).toBe('select_category');
+    // Phase counts reflect recorded stages.
+    expect(p.phases.find((x) => x.phase.key === 'work_installation')!.completed).toBe(1);
+    expect(p.phases.find((x) => x.phase.key === 'work_installation')!.total).toBe(10);
+  });
+
+  it('places the Job in Collections from its status, and marks it done when paid', async () => {
+    const active = await getJobPhaseProgress(jobId, 'invoiced');
+    expect(active.phases.find((x) => x.phase.key === 'collections')!.state).toBe('current');
+
+    const done = await getJobPhaseProgress(jobId, 'paid');
+    expect(done.phases.find((x) => x.phase.key === 'collections')!.state).toBe('done');
+    expect(done.phases.find((x) => x.phase.key === 'intake_estimate')!.state).toBe('done');
   });
 });
