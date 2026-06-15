@@ -45,14 +45,9 @@ export default async function StagesPage({ params }: { params: { id: string } })
   const completedCount = tracker.statuses.filter((s) => s.state !== 'pending').length;
 
   return (
-    <main className="mx-auto max-w-3xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">Workflow Stages</h1>
-      <p className="mb-6 text-sm text-gray-600">
-        {job.client?.name ?? 'Job'}
-        {' · '}
-        {[job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ') || 'No type set'}
-        {' · '}
-        <span className="text-gray-500">{completedCount} of {tracker.statuses.length} stages recorded</span>
+    <main className="mx-auto max-w-3xl p-4 sm:p-8">
+      <p className="mb-6 text-sm text-muted-foreground">
+        {completedCount} of {tracker.statuses.length} stages recorded
       </p>
 
       {!canAct && (
