@@ -1,7 +1,16 @@
 import { db } from '@/lib/db';
 import { jobs, stageOptions, stageRecords } from '@/lib/db/schema';
 import { asc, eq, inArray } from 'drizzle-orm';
-import { STAGES, type StageDefinition } from '@/lib/workflow/stages';
+import {
+  PHASES,
+  STAGES,
+  getStage,
+  phaseIndex,
+  phaseOfStage,
+  stagesInPhase,
+  type PhaseDefinition,
+  type StageDefinition,
+} from '@/lib/workflow/stages';
 import { listJobsForViewer, type JobListItem, type JobListViewer } from '@/lib/jobs/queries';
 
 /**
@@ -177,3 +186,77 @@ export async function getBoardForViewer(viewer: JobListViewer): Promise<BoardCol
 
   return columns;
 }
+
+/* ------------------------------------------------------------------ */
+/* Phase progress (issue #21)                                          */
+/* ------------------------------------------------------------------ */
+
+/** Job statuses that put a Job in the Collections phase (ADR 0001/0012). */
+const COLLECTIONS_ACTIVE = new Set(['ready_to_invoice', 'invoiced']);
+const COLLECTIONS_DONE = new Set(['paid', 'closed']);
+
+export type PhaseState = 'done' | 'current' | 'upcoming';
+export type PhaseProgress = {
+  phase: PhaseDefinition;
+  state: PhaseState;
+  completed: number; // recorded stages in this phase (0 for Collections)
+  total: number; // total stages in this phase (0 for Collections)
+};
+
+/**
+ * A Job's progress across the four workflow phases (issue #21). The three
+ * stage-backed phases derive their state from the furthest stage reached; the
+ * Collections phase derives from the Job's status (invoice/payment driven, ADR
+ * 0001/0012), since no stage_records back it. Also returns the current stage and
+ * the next not-yet-recorded stage (the Overview's next-action CTA). N/A stages
+ * count as recorded — they're addressed, just skipped.
+ */
+export async function getJobPhaseProgress(jobId: string, jobStatus: string) {
+  const records = await db
+    .select({ stageKey: stageRecords.stageKey })
+    .from(stageRecords)
+    .where(eq(stageRecords.jobId, jobId));
+  const recorded = new Set(records.map((r) => r.stageKey));
+
+  const curStageKey = currentStageKey(Array.from(recorded));
+  const collectionsDone = COLLECTIONS_DONE.has(jobStatus);
+
+  // Which phase is the Job currently in?
+  let currentPhaseIdx: number;
+  if (collectionsDone || COLLECTIONS_ACTIVE.has(jobStatus)) {
+    currentPhaseIdx = phaseIndex('collections');
+  } else if (curStageKey) {
+    currentPhaseIdx = phaseIndex(phaseOfStage(curStageKey)!);
+  } else {
+    currentPhaseIdx = 0; // not started — sits in the first phase
+  }
+
+  const phases: PhaseProgress[] = PHASES.map((phase, i) => {
+    let completed = 0;
+    let total = 0;
+    if (phase.stageBacked) {
+      const inPhase = stagesInPhase(phase.key as Exclude<typeof phase.key, 'collections'>);
+      total = inPhase.length;
+      completed = inPhase.filter((s) => recorded.has(s.stageKey)).length;
+    }
+
+    let state: PhaseState;
+    if (phase.key === 'collections' && collectionsDone) state = 'done';
+    else if (i < currentPhaseIdx) state = 'done';
+    else if (i === currentPhaseIdx) state = 'current';
+    else state = 'upcoming';
+
+    return { phase, state, completed, total };
+  });
+
+  const nextPendingStage = STAGES.find((s) => !recorded.has(s.stageKey)) ?? null;
+
+  return {
+    phases,
+    currentStage: curStageKey ? (getStage(curStageKey) ?? null) : null,
+    nextPendingStage,
+    collectionsDone,
+  };
+}
+
+export type JobPhaseProgress = Awaited<ReturnType<typeof getJobPhaseProgress>>;

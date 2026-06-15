@@ -4,6 +4,7 @@ import { jobAssignments } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { notFound, redirect } from 'next/navigation';
 import { getStageTrackerForJob, type StageStatus } from '@/lib/workflow/stage-tracking';
+import { PHASES } from '@/lib/workflow/stages';
 import { completeStage, markStageNotApplicable } from '@/lib/actions/stages';
 
 /**
@@ -43,6 +44,8 @@ export default async function StagesPage({ params }: { params: { id: string } })
   const canAct = role === 'admin' || isOwningPm;
 
   const completedCount = tracker.statuses.filter((s) => s.state !== 'pending').length;
+  // The phase containing the next pending stage opens by default (else current).
+  const openStageKey = tracker.nextPendingStage?.stageKey ?? tracker.currentStageKey;
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
@@ -56,17 +59,35 @@ export default async function StagesPage({ params }: { params: { id: string } })
         </p>
       )}
 
-      <ol className="space-y-3">
-        {tracker.statuses.map((status) => (
-          <StageRow
-            key={status.stage.stageKey}
-            jobId={job.id}
-            status={status}
-            options={tracker.optionsByStage.get(status.stage.stageKey) ?? []}
-            canAct={canAct}
-          />
-        ))}
-      </ol>
+      <div className="space-y-4">
+        {PHASES.filter((phase) => phase.stageBacked).map((phase) => {
+          const items = tracker.statuses.filter((s) => s.stage.phase === phase.key);
+          const recorded = items.filter((s) => s.state !== 'pending').length;
+          // Open the phase that holds the next pending stage (or current work).
+          const open = items.some((s) => s.stage.stageKey === openStageKey);
+          return (
+            <details key={phase.key} open={open} className="rounded-lg border bg-card">
+              <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 font-semibold">
+                <span>{phase.name}</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {recorded}/{items.length} recorded
+                </span>
+              </summary>
+              <ol className="space-y-3 px-4 pb-4">
+                {items.map((status) => (
+                  <StageRow
+                    key={status.stage.stageKey}
+                    jobId={job.id}
+                    status={status}
+                    options={tracker.optionsByStage.get(status.stage.stageKey) ?? []}
+                    canAct={canAct}
+                  />
+                ))}
+              </ol>
+            </details>
+          );
+        })}
+      </div>
     </main>
   );
 }
