@@ -31,9 +31,6 @@ export default async function CatalogPage() {
 
   return (
     <main className="mx-auto max-w-5xl p-8">
-      <a href="/admin/config" className="text-sm text-gray-500 hover:underline">
-        ← Configuration
-      </a>
       <h1 className="mb-1 mt-2 text-2xl font-bold">Catalog</h1>
       <p className="mb-6 text-sm text-gray-600">
         The maintained list of materials Robust installs. Estimate material lines are picked

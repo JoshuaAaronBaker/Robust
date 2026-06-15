@@ -45,9 +45,6 @@ export default async function NewJobPage() {
 
   return (
     <main className="mx-auto max-w-2xl p-8">
-      <a href="/jobs" className="text-sm text-gray-500 hover:underline">
-        ← Jobs
-      </a>
       <h1 className="mb-1 mt-2 text-2xl font-bold">New Job</h1>
       <p className="mb-6 text-sm text-gray-600">
         Capture the incoming ticket. The Client Category sets whether this Job is billable.

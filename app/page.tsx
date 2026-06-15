@@ -1,64 +1,32 @@
-import { auth, signOut } from '@/lib/auth';
-import { Brand } from '@/components/brand';
-import { Button } from '@/components/ui/button';
+import { auth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 
 /**
- * Authenticated landing (interim). The role-aware Dashboard replaces this in a
- * later redesign slice (#22); for now it doubles as a demo surface for the RAVE
- * design tokens and components (issue #18).
+ * Authenticated landing (interim). Navigation and sign-out now live in the app
+ * shell (issue #19), so this is just a welcome. The role-aware Dashboard
+ * (action queues + phase board) replaces this content in slice #22.
  */
 export default async function Home() {
   const session = await auth();
   const user = session?.user;
+  const firstName = user?.name?.split(' ')[0];
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center p-8">
+    <main className="mx-auto max-w-3xl p-8">
       <Card>
         <CardHeader>
-          <Brand size="lg" showTagline className="mb-2" />
-          <CardTitle>Order Management</CardTitle>
-          {user && (
-            <CardDescription>
-              Signed in as <strong className="text-foreground">{user.email}</strong>{' '}
-              <Badge variant="brand" className="ml-1 capitalize">
-                {user.role.replace('_', ' ')}
-              </Badge>
-            </CardDescription>
-          )}
+          <CardTitle className="text-xl">
+            Welcome{firstName ? `, ${firstName}` : ''}
+          </CardTitle>
+          <CardDescription>Robust Audio Visual Engineering — order management</CardDescription>
         </CardHeader>
-        {user && (
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <Button asChild variant="outline">
-              <a href="/board">Dashboard</a>
-            </Button>
-            <Button asChild variant="outline">
-              <a href="/jobs">Jobs</a>
-            </Button>
-            {user.role === 'admin' && (
-              <>
-                <Button asChild variant="outline">
-                  <a href="/admin/users">Manage users</a>
-                </Button>
-                <Button asChild variant="outline">
-                  <a href="/admin/config">Configuration</a>
-                </Button>
-              </>
-            )}
-            <form
-              action={async () => {
-                'use server';
-                await signOut({ redirectTo: '/login' });
-              }}
-              className="ml-auto"
-            >
-              <Button type="submit" variant="ghost">
-                Sign out
-              </Button>
-            </form>
-          </CardContent>
-        )}
+        <CardContent className="text-sm text-muted-foreground">
+          <p>
+            Use the sidebar to open Jobs
+            {user?.role === 'admin' ? ', manage Users, or configure the workspace' : ''}. A
+            role-aware dashboard with your action queues will land here soon.
+          </p>
+        </CardContent>
       </Card>
     </main>
   );

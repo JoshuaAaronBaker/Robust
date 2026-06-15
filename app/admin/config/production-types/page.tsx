@@ -16,9 +16,6 @@ export default async function ProductionTypesPage() {
 
   return (
     <main className="mx-auto max-w-3xl p-8">
-      <a href="/admin/config" className="text-sm text-gray-500 hover:underline">
-        ← Configuration
-      </a>
       <h1 className="mb-1 mt-2 text-2xl font-bold">Production Types</h1>
       <p className="mb-6 text-sm text-gray-600">
         The optional event axis — e.g. Production, Live Streaming, Chapel, Easter.

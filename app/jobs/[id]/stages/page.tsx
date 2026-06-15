@@ -46,9 +46,6 @@ export default async function StagesPage({ params }: { params: { id: string } })
 
   return (
     <main className="mx-auto max-w-3xl p-8">
-      <a href="/board" className="text-sm text-gray-500 hover:underline">
-        ← Board
-      </a>
       <h1 className="mb-1 mt-2 text-2xl font-bold">Workflow Stages</h1>
       <p className="mb-6 text-sm text-gray-600">
         {job.client?.name ?? 'Job'}

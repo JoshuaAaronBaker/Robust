@@ -29,9 +29,6 @@ export default async function StageOptionsPage() {
 
   return (
     <main className="mx-auto max-w-3xl p-8">
-      <a href="/admin/config" className="text-sm text-gray-500 hover:underline">
-        ← Configuration
-      </a>
       <h1 className="mb-1 mt-2 text-2xl font-bold">Stage Options</h1>
       <p className="mb-8 text-sm text-gray-600">
         Dropdown option values for each workflow stage. Stages themselves are fixed
