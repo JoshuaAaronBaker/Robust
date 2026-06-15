@@ -63,11 +63,11 @@ export default async function ReviewPage({ params }: { params: { id: string } })
 
 function NoEstimate({ jobId }: { jobId: string }) {
   return (
-    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-gray-600">
+    <section className="max-w-xl rounded border border-dashed p-6 text-sm text-muted-foreground">
       <p className="mb-3">
         This Job has no Estimate yet. There is nothing to review until the Estimate is built.
       </p>
-      <a href={`/jobs/${jobId}/estimate`} className="text-blue-600 hover:underline">
+      <a href={`/jobs/${jobId}/estimate`} className="text-brand hover:underline">
         Go to the Estimate →
       </a>
     </section>
@@ -94,7 +94,7 @@ function GateStatus({
     const by = review.estimate?.approvedBy;
     const at = review.estimate?.approvedAt;
     return (
-      <section className="rounded border border-green-300 bg-green-50 p-4">
+      <section className="rounded border border-emerald-600/40 bg-emerald-500/10 p-4">
         <p className="text-sm font-medium text-green-800">
           Estimate approved
           {by ? ` by ${by.name ?? by.email}` : ''}
@@ -134,7 +134,7 @@ function GateStatus({
           <form action={approveEstimate.bind(null, job.id)} className="mt-3">
             <button
               type="submit"
-              className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+              className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"
             >
               Approve Estimate
             </button>
@@ -150,8 +150,8 @@ function GateStatus({
 
   // Not yet submitted — pick an Approver and hand the Estimate to them.
   return (
-    <section className="rounded border bg-gray-50 p-4">
-      <p className="text-sm text-gray-700">
+    <section className="rounded border bg-muted p-4">
+      <p className="text-sm text-foreground">
         This Estimate has not been submitted for review yet.
       </p>
       {approvers.length === 0 ? (
@@ -164,7 +164,7 @@ function GateStatus({
           action={submitEstimateForReview.bind(null, job.id)}
           className="mt-3 flex items-center gap-2"
         >
-          <label htmlFor="approverId" className="text-sm text-gray-700">
+          <label htmlFor="approverId" className="text-sm text-foreground">
             Approver
           </label>
           <select
@@ -185,7 +185,7 @@ function GateStatus({
           </select>
           <button
             type="submit"
-            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+            className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"
           >
             Submit for review
           </button>
@@ -203,7 +203,7 @@ function EstimateColumn({ review }: { review: JobReview }) {
     <section>
       <h2 className="mb-2 font-semibold">Estimate (internal cost)</h2>
       {lines.length === 0 ? (
-        <p className="rounded border border-dashed p-6 text-center text-sm text-gray-500">
+        <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
           No material lines.
         </p>
       ) : (
@@ -222,11 +222,11 @@ function EstimateColumn({ review }: { review: JobReview }) {
                 <td className="py-2 pr-2">
                   {line.description}
                   {line.vendor && (
-                    <span className="ml-1 text-xs text-gray-400">({line.vendor.name})</span>
+                    <span className="ml-1 text-xs text-muted-foreground">({line.vendor.name})</span>
                   )}
                 </td>
                 <td className="py-2 pr-2 text-right tabular-nums">{Number(line.quantity)}</td>
-                <td className="py-2 pr-2 text-right tabular-nums text-gray-500">
+                <td className="py-2 pr-2 text-right tabular-nums text-muted-foreground">
                   {line.wholesaleUnitCost ?? '—'}
                 </td>
                 <td className="py-2 pr-2 text-right tabular-nums">
@@ -237,7 +237,7 @@ function EstimateColumn({ review }: { review: JobReview }) {
           </tbody>
         </table>
       )}
-      <div className="mt-2 flex justify-between border-t-2 border-gray-800 py-2 text-sm font-semibold">
+      <div className="mt-2 flex justify-between border-t-2 border-foreground py-2 text-sm font-semibold">
         <span>Estimate total</span>
         <span className="tabular-nums">${formatEstimateCents(total)}</span>
       </div>
@@ -250,9 +250,9 @@ function ProposalColumn({ review }: { review: JobReview }) {
     return (
       <section>
         <h2 className="mb-2 font-semibold">Proposal (client-facing)</h2>
-        <p className="rounded border border-dashed p-6 text-center text-sm text-gray-500">
+        <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
           No Proposal drafted yet.{' '}
-          <a href={`/jobs/${review.job.id}/proposal`} className="text-blue-600 hover:underline">
+          <a href={`/jobs/${review.job.id}/proposal`} className="text-brand hover:underline">
             Build the Proposal →
           </a>
         </p>
@@ -282,11 +282,11 @@ function ProposalColumn({ review }: { review: JobReview }) {
               <td className="py-2 pr-2">
                 {line.description}
                 {line.kind === 'labor' && (
-                  <span className="ml-1 text-xs text-gray-400">(labor)</span>
+                  <span className="ml-1 text-xs text-muted-foreground">(labor)</span>
                 )}
               </td>
               <td className="py-2 pr-2 text-right tabular-nums">{Number(line.quantity)}</td>
-              <td className="py-2 pr-2 text-right tabular-nums text-gray-500">
+              <td className="py-2 pr-2 text-right tabular-nums text-muted-foreground">
                 {line.clientUnitPrice ?? '—'}
               </td>
               <td className="py-2 pr-2 text-right tabular-nums">
@@ -303,7 +303,7 @@ function ProposalColumn({ review }: { review: JobReview }) {
             <span className="tabular-nums">−{formatCents(totals.discountCents)}</span>
           </div>
         )}
-        <div className="flex justify-between border-t-2 border-gray-800 py-2 font-semibold">
+        <div className="flex justify-between border-t-2 border-foreground py-2 font-semibold">
           <span>Proposal total</span>
           <span className="tabular-nums">${formatCents(totals.grandTotalCents)}</span>
         </div>

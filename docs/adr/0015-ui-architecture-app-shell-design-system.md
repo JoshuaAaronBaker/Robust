@@ -11,10 +11,14 @@ records the front-end architecture that supports it.
   wired into Tailwind as `hsl(var(--token))`. Tokens: background, foreground,
   card, popover, primary, brand, secondary, muted, accent, destructive, border,
   input, ring, radius.
-- **One light theme.** The app does **not** follow the OS dark-mode preference —
-  the UI is built around light cards on a soft grey canvas, and a body-only flip
-  made content unreadable. `darkMode` is class-gated in Tailwind but never
-  enabled.
+- **Light default + opt-in dark mode (issue #25).** Light is the default theme.
+  A **dark theme** is available via an explicit toggle in the top bar: it adds a
+  `.dark` class on `<html>` (Tailwind `darkMode: ['class']`), which a `.dark`
+  token set in `globals.css` restyles. The choice persists in `localStorage` and
+  a pre-paint inline script applies it before first paint to avoid a flash. We
+  do **not** auto-follow the OS `prefers-color-scheme` — the toggle is the only
+  switch (an earlier body-only OS flip made content unreadable). A base rule
+  gives form controls a token surface so legacy inputs adapt too.
 - **Brand = RAVE** (Robust Audio Visual Engineering). The bright logo orange is
   the `--brand` token (mark, focus rings, active nav, accents). `--primary` is a
   **deepened** orange so white button text meets WCAG AA contrast (~5:1) while
@@ -38,8 +42,9 @@ components in subsequent slices.
   tends to drift.
 - **A full runtime component library (MUI/Mantine)** — rejected; heavy runtime,
   opinionated non-Tailwind look, large departure from the existing stack.
-- **Following OS dark mode** — rejected for now (see above); revisit only if a
-  full, tested dark theme is explicitly wanted.
+- **Auto-following OS dark mode** — rejected; dark mode is opt-in via the toggle
+  (issue #25), not driven by `prefers-color-scheme`, so the theme is predictable
+  and a stale OS setting can't surprise users.
 - **Bright logo orange as the button fill** — rejected for text-bearing buttons;
   white text on the bright orange fails AA. The bright orange is an accent; the
   deepened orange is the primary fill. Does not reopen ADR 0004 (which concerns

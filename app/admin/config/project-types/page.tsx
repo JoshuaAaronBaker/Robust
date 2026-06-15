@@ -17,7 +17,7 @@ export default async function ProjectTypesPage() {
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">Project Types</h1>
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-muted-foreground">
         The technical axis — e.g. MATV, PA, Conference Room, Digital Signage.
       </p>
 
@@ -35,19 +35,19 @@ export default async function ProjectTypesPage() {
               <td className="py-2 pr-4">
                 <form action={updateProjectType.bind(null, t.id)} className="flex items-center gap-3">
                   <input name="name" defaultValue={t.name} required className="rounded border px-2 py-1" />
-                  <button type="submit" className="text-blue-600 hover:underline">
+                  <button type="submit" className="text-brand hover:underline">
                     Save
                   </button>
                 </form>
               </td>
               <td className="py-2 pr-4">
-                <span className={t.isActive ? 'text-green-600' : 'text-gray-400'}>
+                <span className={t.isActive ? 'text-green-600' : 'text-muted-foreground'}>
                   {t.isActive ? 'Active' : 'Inactive'}
                 </span>
               </td>
               <td className="py-2">
                 <form action={setProjectTypeActive.bind(null, t.id, !t.isActive)}>
-                  <button type="submit" className="text-gray-500 hover:underline">
+                  <button type="submit" className="text-muted-foreground hover:underline">
                     {t.isActive ? 'Deactivate' : 'Reactivate'}
                   </button>
                 </form>
@@ -65,7 +65,7 @@ export default async function ProjectTypesPage() {
           placeholder="e.g. Conference Room"
           className="flex-1 rounded border px-3 py-2 text-sm"
         />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>

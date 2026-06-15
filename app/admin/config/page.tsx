@@ -54,7 +54,7 @@ export default async function ConfigPage() {
             className="rounded border p-4 hover:border-blue-500 hover:bg-blue-50"
           >
             <div className="font-semibold text-blue-700">{s.title}</div>
-            <p className="mt-1 text-sm text-gray-600">{s.blurb}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{s.blurb}</p>
           </a>
         ))}
       </div>

@@ -32,7 +32,7 @@ export default async function CatalogPage() {
   return (
     <main className="mx-auto max-w-5xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">Catalog</h1>
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-muted-foreground">
         The maintained list of materials Robust installs. Estimate material lines are picked
         from here, auto-filling description, model #, cost, and Vendor.
       </p>
@@ -71,15 +71,15 @@ export default async function CatalogPage() {
                     <select name="defaultVendorId" className="rounded border px-2 py-1" defaultValue={item.defaultVendorId ?? ''}>
                       {vendorOptions}
                     </select>
-                    <button type="submit" className="text-blue-600 hover:underline">
+                    <button type="submit" className="text-brand hover:underline">
                       Save
                     </button>
                   </form>
-                  <span className={`w-16 text-right ${item.isActive ? 'text-green-600' : 'text-gray-400'}`}>
+                  <span className={`w-16 text-right ${item.isActive ? 'text-green-600' : 'text-muted-foreground'}`}>
                     {item.isActive ? 'Active' : 'Inactive'}
                   </span>
                   <form action={setCatalogItemActive.bind(null, item.id, !item.isActive)}>
-                    <button type="submit" className="text-gray-500 hover:underline">
+                    <button type="submit" className="text-muted-foreground hover:underline">
                       {item.isActive ? 'Deactivate' : 'Reactivate'}
                     </button>
                   </form>
@@ -98,7 +98,7 @@ export default async function CatalogPage() {
         <select name="defaultVendorId" className="rounded border px-3 py-2 text-sm" defaultValue="">
           {vendorOptions}
         </select>
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>

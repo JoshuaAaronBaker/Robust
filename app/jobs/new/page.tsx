@@ -46,7 +46,7 @@ export default async function NewJobPage() {
   return (
     <main className="mx-auto max-w-2xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">New Job</h1>
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-muted-foreground">
         Capture the incoming ticket. The Client Category sets whether this Job is billable.
       </p>
 
@@ -120,7 +120,7 @@ export default async function NewJobPage() {
             </select>
           </label>
           <label className="grid gap-1 text-sm">
-            Production Type <span className="text-gray-400">(optional)</span>
+            Production Type <span className="text-muted-foreground">(optional)</span>
             <select name="productionTypeId" className="rounded border px-3 py-2" defaultValue="">
               <option value="">— None —</option>
               {prodTypes.map((t) => (
@@ -162,7 +162,7 @@ export default async function NewJobPage() {
         <div>
           <button
             type="submit"
-            className="rounded bg-blue-600 px-5 py-2 text-sm text-white hover:bg-blue-700"
+            className="rounded bg-primary px-5 py-2 text-sm text-white hover:bg-primary/90"
           >
             Create Job
           </button>

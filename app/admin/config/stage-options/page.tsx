@@ -30,7 +30,7 @@ export default async function StageOptionsPage() {
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">Stage Options</h1>
-      <p className="mb-8 text-sm text-gray-600">
+      <p className="mb-8 text-sm text-muted-foreground">
         Dropdown option values for each workflow stage. Stages themselves are fixed
         in code (ADR 0002) — only these option values are editable.
       </p>
@@ -41,11 +41,11 @@ export default async function StageOptionsPage() {
           return (
             <section key={stage.stageKey}>
               <h2 className="mb-3 text-lg font-semibold">
-                <span className="text-gray-400">{stage.number}.</span> {stage.name}
+                <span className="text-muted-foreground">{stage.number}.</span> {stage.name}
               </h2>
 
               {options.length === 0 ? (
-                <p className="mb-3 text-sm italic text-gray-400">No options yet.</p>
+                <p className="mb-3 text-sm italic text-muted-foreground">No options yet.</p>
               ) : (
                 <ul className="mb-3 space-y-1">
                   {options.map((o, i) => (
@@ -55,7 +55,7 @@ export default async function StageOptionsPage() {
                           <button
                             type="submit"
                             disabled={i === 0}
-                            className="px-1 text-gray-500 hover:text-blue-600 disabled:opacity-25"
+                            className="px-1 text-muted-foreground hover:text-brand disabled:opacity-25"
                             aria-label="Move up"
                           >
                             ↑
@@ -65,7 +65,7 @@ export default async function StageOptionsPage() {
                           <button
                             type="submit"
                             disabled={i === options.length - 1}
-                            className="px-1 text-gray-500 hover:text-blue-600 disabled:opacity-25"
+                            className="px-1 text-muted-foreground hover:text-brand disabled:opacity-25"
                             aria-label="Move down"
                           >
                             ↓
@@ -77,14 +77,14 @@ export default async function StageOptionsPage() {
                           name="label"
                           defaultValue={o.label}
                           required
-                          className={`rounded border px-2 py-1 ${o.isActive ? '' : 'text-gray-400 line-through'}`}
+                          className={`rounded border px-2 py-1 ${o.isActive ? '' : 'text-muted-foreground line-through'}`}
                         />
-                        <button type="submit" className="text-blue-600 hover:underline">
+                        <button type="submit" className="text-brand hover:underline">
                           Save
                         </button>
                       </form>
                       <form action={setStageOptionActive.bind(null, o.id, !o.isActive)}>
-                        <button type="submit" className="text-gray-500 hover:underline">
+                        <button type="submit" className="text-muted-foreground hover:underline">
                           {o.isActive ? 'Deactivate' : 'Reactivate'}
                         </button>
                       </form>
@@ -101,7 +101,7 @@ export default async function StageOptionsPage() {
                   placeholder="New option…"
                   className="flex-1 rounded border px-2 py-1 text-sm"
                 />
-                <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700">
+                <button type="submit" className="rounded bg-primary px-3 py-1 text-sm text-white hover:bg-primary/90">
                   Add
                 </button>
               </form>

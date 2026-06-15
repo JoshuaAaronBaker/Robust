@@ -14,7 +14,7 @@ export default async function VendorsPage() {
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="mb-1 mt-2 text-2xl font-bold">Vendors</h1>
-      <p className="mb-6 text-sm text-gray-600">
+      <p className="mb-6 text-sm text-muted-foreground">
         Suppliers materials are bought from. A Catalog item and any Estimate line can name
         one; Purchase Orders are later split by Vendor.
       </p>
@@ -39,7 +39,7 @@ export default async function VendorsPage() {
                   <input name="name" defaultValue={v.name} required className="rounded border px-2 py-1" />
                   <input name="email" defaultValue={v.email ?? ''} placeholder="Email" className="rounded border px-2 py-1" />
                   <input name="phone" defaultValue={v.phone ?? ''} placeholder="Phone" className="rounded border px-2 py-1" />
-                  <button type="submit" className="text-blue-600 hover:underline">
+                  <button type="submit" className="text-brand hover:underline">
                     Save
                   </button>
                 </form>
@@ -54,7 +54,7 @@ export default async function VendorsPage() {
         <input name="name" required placeholder="Vendor name" className="rounded border px-3 py-2 text-sm" />
         <input name="email" placeholder="Email" className="rounded border px-3 py-2 text-sm" />
         <input name="phone" placeholder="Phone" className="rounded border px-3 py-2 text-sm" />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>

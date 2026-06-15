@@ -51,7 +51,7 @@ export default async function EstimateTemplateDetailPage({
 
   return (
     <main className="mx-auto max-w-4xl p-8">
-      <a href="/admin/config/estimate-templates" className="text-sm text-gray-500 hover:underline">
+      <a href="/admin/config/estimate-templates" className="text-sm text-muted-foreground hover:underline">
         ← Estimate Templates
       </a>
       <h1 className="mb-6 mt-2 text-2xl font-bold">{template.name}</h1>
@@ -84,7 +84,7 @@ export default async function EstimateTemplateDetailPage({
           </label>
         </div>
         <div>
-          <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+          <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
             Save
           </button>
         </div>
@@ -93,7 +93,7 @@ export default async function EstimateTemplateDetailPage({
       {/* Lines */}
       <h2 className="mb-3 mt-10 text-xl font-semibold">Lines</h2>
       {template.lines.length === 0 ? (
-        <p className="rounded border border-dashed p-6 text-center text-sm text-gray-500">
+        <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
           No lines yet — add some below.
         </p>
       ) : (
@@ -124,12 +124,12 @@ export default async function EstimateTemplateDetailPage({
                       </select>
                       <input name="quantity" type="number" step="0.01" min="0" defaultValue={line.quantity} className="rounded border px-2 py-1 text-right" />
                       <input name="wholesaleUnitCost" type="number" step="0.01" min="0" defaultValue={line.wholesaleUnitCost ?? ''} placeholder="0.00" className="rounded border px-2 py-1 text-right" />
-                      <button type="submit" className="text-blue-600 hover:underline">
+                      <button type="submit" className="text-brand hover:underline">
                         Save
                       </button>
                     </form>
                     <form action={deleteTemplateLine.bind(null, line.id, template.id)}>
-                      <button type="submit" className="text-red-600 hover:underline">
+                      <button type="submit" className="text-destructive hover:underline">
                         Delete
                       </button>
                     </form>
@@ -156,7 +156,7 @@ export default async function EstimateTemplateDetailPage({
           ))}
         </select>
         <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="w-20 rounded border px-2 py-2 text-right text-sm" />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>
@@ -171,14 +171,14 @@ export default async function EstimateTemplateDetailPage({
         </select>
         <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="rounded border px-2 py-2 text-right text-sm" />
         <input name="wholesaleUnitCost" type="number" step="0.01" min="0" placeholder="0.00" className="rounded border px-2 py-2 text-right text-sm" />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </form>
 
       {/* Danger zone */}
       <form action={deleteEstimateTemplate.bind(null, template.id)} className="mt-12 border-t pt-6">
-        <button type="submit" className="text-sm text-red-600 hover:underline">
+        <button type="submit" className="text-sm text-destructive hover:underline">
           Delete this template
         </button>
       </form>

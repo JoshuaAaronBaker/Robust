@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 /*
- * RAVE design tokens (issue #18, ADR 0015). One light theme — the UI is built
- * around light cards on a soft grey canvas, so we do NOT follow the OS dark-mode
- * preference. Colours are HSL channels consumed as hsl(var(--token)) by the
- * Tailwind theme.
+ * RAVE design tokens (issue #18/#25, ADR 0015). Light is the default theme; a
+ * `.dark` class on <html> opts into dark mode via the toggle (we do NOT follow
+ * the OS preference automatically). Colours are HSL channels consumed as
+ * hsl(var(--token)) by the Tailwind theme.
  *
  * Brand: RAVE = Robust Audio Visual Engineering. The bright logo orange
  * (--brand, ~#F15A29) is used for the brand mark, focus rings, active nav, and
@@ -48,6 +48,41 @@
     --radius: 0.5rem;
   }
 
+  /* Dark theme — opt-in via a `.dark` class on <html> (the theme toggle). The
+     brand orange brightens slightly to read on dark surfaces; semantic Badge
+     hues (emerald/blue/violet/slate) already pair with white on dark. */
+  .dark {
+    --background: 0 0% 4%; /* near-black canvas */
+    --foreground: 0 0% 96%;
+
+    --card: 0 0% 9%; /* dark grey cards lift off the black */
+    --card-foreground: 0 0% 96%;
+    --popover: 0 0% 9%;
+    --popover-foreground: 0 0% 96%;
+
+    --primary: 18 90% 50%; /* RAVE orange, brighter for dark; white text */
+    --primary-foreground: 0 0% 100%;
+
+    --brand: 15 90% 58%;
+    --brand-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 0 0% 96%;
+
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 64%;
+
+    --accent: 20 55% 22%; /* dark orange-tinted hover surface (brand accent) */
+    --accent-foreground: 24 100% 88%;
+
+    --destructive: 0 63% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 18%;
+    --input: 0 0% 22%;
+    --ring: 15 90% 58%;
+  }
+
   * {
     @apply border-border;
   }
@@ -55,6 +90,16 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  /* Default form-control surface so legacy inputs (without an explicit bg
+     utility) adapt to the theme — otherwise the browser default (white) shows
+     in dark. Tailwind background/text utilities still win where set. */
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    background-color: hsl(var(--card));
+    color: hsl(var(--foreground));
   }
 
   /* Placeholders legible (muted-foreground); opacity reset for Firefox. */

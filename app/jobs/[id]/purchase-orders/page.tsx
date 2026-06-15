@@ -70,7 +70,7 @@ export default async function PurchaseOrdersPage({ params }: { params: { id: str
         <Generate jobId={job.id} estimateApproved={estimateApproved} hasPos={pos.length > 0} />
 
         {pos.length === 0 ? (
-          <p className="rounded border border-dashed p-6 text-sm text-gray-600">
+          <p className="rounded border border-dashed p-6 text-sm text-muted-foreground">
             No Purchase Orders yet.
           </p>
         ) : (
@@ -98,7 +98,7 @@ function Generate({
     <section className="rounded border p-4">
       <h2 className="mb-2 font-semibold">Generate from Estimate</h2>
       {estimateApproved ? (
-        <p className="mb-3 text-sm text-gray-600">
+        <p className="mb-3 text-sm text-muted-foreground">
           Split the approved Estimate&apos;s material lines by Vendor into one Purchase Order each.
           {hasPos && ' Vendors that already have a PO are skipped.'}
         </p>
@@ -111,7 +111,7 @@ function Generate({
         <button
           type="submit"
           disabled={!estimateApproved}
-          className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-40"
+          className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90 disabled:opacity-40"
         >
           {hasPos ? 'Generate missing POs' : 'Generate Purchase Orders'}
         </button>
@@ -137,13 +137,13 @@ function PurchaseOrderCard({
       <div className="mb-3 flex items-start justify-between">
         <div>
           <h2 className="font-semibold">{po.vendor.name}</h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             {po.lines.length} line{po.lines.length === 1 ? '' : 's'} · ${formatCents(total)}
           </p>
         </div>
         <span
           className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${
-            STATUS_STYLES[po.status] ?? 'bg-gray-100 text-gray-600'
+            STATUS_STYLES[po.status] ?? 'bg-muted text-muted-foreground'
           }`}
         >
           {po.status}
@@ -162,7 +162,7 @@ function PurchaseOrderCard({
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t pt-3 text-sm">
         <a
           href={`/jobs/${jobId}/purchase-orders/${po.id}/pdf`}
-          className="text-blue-600 hover:underline"
+          className="text-brand hover:underline"
         >
           Download PDF
         </a>
@@ -177,7 +177,7 @@ function PurchaseOrderCard({
 
         {po.status !== 'cancelled' && (
           <form action={cancelPurchaseOrder.bind(null, po.id, jobId)}>
-            <button type="submit" className="text-gray-600 hover:underline">
+            <button type="submit" className="text-muted-foreground hover:underline">
               Cancel
             </button>
           </form>
@@ -185,7 +185,7 @@ function PurchaseOrderCard({
 
         {editable && (
           <form action={deletePurchaseOrder.bind(null, po.id, jobId)}>
-            <button type="submit" className="text-red-600 hover:underline">
+            <button type="submit" className="text-destructive hover:underline">
               Delete
             </button>
           </form>
@@ -196,7 +196,7 @@ function PurchaseOrderCard({
       </div>
 
       {templateCount === 0 && po.lines.length > 0 && (
-        <p className="mt-2 text-xs text-gray-400">
+        <p className="mt-2 text-xs text-muted-foreground">
           Tip: save these lines as a PO Template to reuse them on other Jobs.
         </p>
       )}
@@ -214,12 +214,12 @@ function LineTable({
   editable: boolean;
 }) {
   if (po.lines.length === 0) {
-    return <p className="text-sm italic text-gray-400">No lines yet.</p>;
+    return <p className="text-sm italic text-muted-foreground">No lines yet.</p>;
   }
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b text-left text-xs uppercase text-gray-500">
+        <tr className="border-b text-left text-xs uppercase text-muted-foreground">
           <th className="py-1 pr-2 font-medium">Description</th>
           <th className="py-1 pr-2 font-medium">Model #</th>
           <th className="py-1 pr-2 text-right font-medium">Qty</th>
@@ -235,7 +235,7 @@ function LineTable({
           ) : (
             <tr key={line.id} className="border-b">
               <td className="py-1.5 pr-2">{line.description}</td>
-              <td className="py-1.5 pr-2 text-gray-500">{line.modelNumber ?? '—'}</td>
+              <td className="py-1.5 pr-2 text-muted-foreground">{line.modelNumber ?? '—'}</td>
               <td className="py-1.5 pr-2 text-right">{Number(line.quantity)}</td>
               <td className="py-1.5 pr-2 text-right">
                 {line.wholesaleUnitCost
@@ -302,16 +302,16 @@ function EditableLineRow({
           className="w-24 rounded border px-2 py-1 text-right"
         />
       </td>
-      <td className="py-1.5 pr-2 text-right text-gray-500">{formatCents(poLineTotalCents(line))}</td>
+      <td className="py-1.5 pr-2 text-right text-muted-foreground">{formatCents(poLineTotalCents(line))}</td>
       <td className="py-1.5">
         <div className="flex gap-2">
           <form id={formId} action={updatePoLine.bind(null, line.id, poId, jobId)}>
-            <button type="submit" className="text-blue-600 hover:underline">
+            <button type="submit" className="text-brand hover:underline">
               Save
             </button>
           </form>
           <form action={deletePoLine.bind(null, line.id, poId, jobId)}>
-            <button type="submit" className="text-red-600 hover:underline">
+            <button type="submit" className="text-destructive hover:underline">
               ✕
             </button>
           </form>
@@ -324,7 +324,7 @@ function EditableLineRow({
 function AddLine({ jobId, poId }: { jobId: string; poId: string }) {
   return (
     <form action={addPoLine.bind(null, poId, jobId)} className="rounded border border-dashed p-3">
-      <p className="mb-2 text-xs font-medium uppercase text-gray-500">Add line</p>
+      <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Add line</p>
       <div className="grid gap-2">
         <input name="description" placeholder="Description" required className="rounded border px-2 py-1 text-sm" />
         <div className="flex gap-2">
@@ -346,7 +346,7 @@ function AddLine({ jobId, poId }: { jobId: string; poId: string }) {
             className="w-28 rounded border px-2 py-1 text-sm"
           />
         </div>
-        <button type="submit" className="justify-self-start rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="justify-self-start rounded bg-primary px-3 py-1 text-sm text-white hover:bg-primary/90">
           Add
         </button>
       </div>
@@ -357,8 +357,8 @@ function AddLine({ jobId, poId }: { jobId: string; poId: string }) {
 function ImportCsv({ jobId, poId }: { jobId: string; poId: string }) {
   return (
     <form action={importPoLinesCsv.bind(null, poId, jobId)} className="rounded border border-dashed p-3">
-      <p className="mb-2 text-xs font-medium uppercase text-gray-500">Import lines from CSV</p>
-      <p className="mb-2 text-xs text-gray-500">
+      <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Import lines from CSV</p>
+      <p className="mb-2 text-xs text-muted-foreground">
         Columns: description, model #, quantity, unit cost.
       </p>
       <div className="flex items-center gap-2">
@@ -367,9 +367,9 @@ function ImportCsv({ jobId, poId }: { jobId: string; poId: string }) {
           type="file"
           accept=".csv,text/csv"
           required
-          className="text-sm file:mr-2 file:rounded file:border-0 file:bg-gray-100 file:px-2 file:py-1 file:text-sm"
+          className="text-sm file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-sm"
         />
-        <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-3 py-1 text-sm text-white hover:bg-primary/90">
           Import
         </button>
       </div>
@@ -381,7 +381,7 @@ function SaveTemplate({ jobId, poId }: { jobId: string; poId: string }) {
   return (
     <form action={savePoAsTemplate.bind(null, poId, jobId)} className="flex items-center gap-1">
       <input name="name" placeholder="Template name" required className="rounded border px-2 py-1 text-sm" />
-      <button type="submit" className="text-blue-600 hover:underline">
+      <button type="submit" className="text-brand hover:underline">
         Save as template
       </button>
     </form>
@@ -398,7 +398,7 @@ function Forward({ jobId, po }: { jobId: string; po: PurchaseOrder }) {
         defaultValue={po.vendor.email ?? ''}
         className="rounded border px-2 py-1 text-sm"
       />
-      <button type="submit" className="text-blue-600 hover:underline">
+      <button type="submit" className="text-brand hover:underline">
         Forward PDF
       </button>
     </form>
@@ -439,7 +439,7 @@ function CreateFromTemplate({
             </option>
           ))}
         </select>
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Create PO
         </button>
       </form>
