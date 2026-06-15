@@ -35,12 +35,6 @@ export default async function EstimatePage({ params }: { params: { id: string } 
 
   return (
     <main className="mx-auto max-w-5xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">Estimate</h1>
-      <p className="mb-6 text-sm text-gray-600">
-        {job.client?.name ?? 'Job'}
-        {' · '}
-        {[job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ') || 'No type set'}
-      </p>
 
       {estimate ? (
         <EstimateBuilder jobId={job.id} estimate={estimate} />

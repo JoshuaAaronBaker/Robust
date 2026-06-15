@@ -28,13 +28,6 @@ export default async function ClientActionPage({ params }: { params: { id: strin
 
   return (
     <main className="mx-auto max-w-3xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">Client Action</h1>
-      <p className="mb-6 text-sm text-gray-600">
-        {job.client?.name ?? 'Job'}
-        {' · '}
-        {[job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ') ||
-          'No type set'}
-      </p>
 
       {!proposal || proposal.status === 'draft' ? (
         <NotReleased jobId={job.id} hasProposal={!!proposal} />

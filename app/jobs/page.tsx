@@ -65,7 +65,11 @@ export default async function JobsPage() {
             {jobs.map((job) => (
               <tr key={job.id} className="border-b align-top">
                 <td className="py-2 pr-4">
-                  <div className="font-medium">{job.client?.name ?? '—'}</div>
+                  <div className="font-medium">
+                    <a href={`/jobs/${job.id}`} className="text-brand hover:underline">
+                      {job.client?.name ?? '—'}
+                    </a>
+                  </div>
                   {job.contactName && (
                     <div className="text-gray-500">{job.contactName}</div>
                   )}

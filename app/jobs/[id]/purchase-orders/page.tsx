@@ -65,13 +65,6 @@ export default async function PurchaseOrdersPage({ params }: { params: { id: str
 
   return (
     <main className="mx-auto max-w-5xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">Purchase Orders</h1>
-      <p className="mb-6 text-sm text-gray-600">
-        {job.client?.name ?? 'Job'}
-        {' · '}
-        {[job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ') ||
-          'No type set'}
-      </p>
 
       <div className="grid gap-6">
         <Generate jobId={job.id} estimateApproved={estimateApproved} hasPos={pos.length > 0} />
