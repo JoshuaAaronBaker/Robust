@@ -1,10 +1,10 @@
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import {
-  formatCents,
   poLineTotalCents,
   poTotalCents,
   type PurchaseOrderWithLines,
 } from '@/lib/purchase-orders/queries';
+import { formatUsd } from '@/lib/money';
 
 /**
  * The branded Purchase Order PDF (ADR 0009). The PDF is a rendering of stored
@@ -112,9 +112,9 @@ export function PurchaseOrderDocument({ po }: { po: PurchaseOrderWithLines }) {
               <Text style={styles.cModel}>{line.modelNumber ?? '—'}</Text>
               <Text style={styles.cNum}>{Number(line.quantity)}</Text>
               <Text style={styles.cMoney}>
-                {line.wholesaleUnitCost ? formatCents(Math.round(Number(line.wholesaleUnitCost) * 100)) : '—'}
+                {line.wholesaleUnitCost ? formatUsd(Math.round(Number(line.wholesaleUnitCost) * 100)) : '—'}
               </Text>
-              <Text style={styles.cMoney}>{formatCents(poLineTotalCents(line))}</Text>
+              <Text style={styles.cMoney}>{formatUsd(poLineTotalCents(line))}</Text>
             </View>
           ))
         )}
@@ -122,7 +122,7 @@ export function PurchaseOrderDocument({ po }: { po: PurchaseOrderWithLines }) {
         <View style={styles.totals}>
           <View style={styles.grandRow}>
             <Text style={styles.grandLabel}>Total</Text>
-            <Text style={styles.grandValue}>${formatCents(total)}</Text>
+            <Text style={styles.grandValue}>{formatUsd(total)}</Text>
           </View>
         </View>
 

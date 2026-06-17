@@ -1,12 +1,12 @@
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import {
-  formatCents,
   laborLines,
   lineClientTotalCents,
   materialLines,
   proposalTotals,
   type ProposalWithLines,
 } from '@/lib/proposals/queries';
+import { formatUsd } from '@/lib/money';
 
 /**
  * The branded Proposal PDF (ADR 0009). The PDF is a rendering of stored data —
@@ -118,8 +118,8 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
               <Text style={styles.cDesc}>{line.description}</Text>
               <Text style={styles.cModel}>{line.modelNumber ?? '—'}</Text>
               <Text style={styles.cNum}>{Number(line.quantity)}</Text>
-              <Text style={styles.cMoney}>{line.clientUnitPrice ? formatCents(Math.round(Number(line.clientUnitPrice) * 100)) : '—'}</Text>
-              <Text style={styles.cMoney}>{formatCents(lineClientTotalCents(line))}</Text>
+              <Text style={styles.cMoney}>{line.clientUnitPrice ? formatUsd(Math.round(Number(line.clientUnitPrice) * 100)) : '—'}</Text>
+              <Text style={styles.cMoney}>{formatUsd(lineClientTotalCents(line))}</Text>
             </View>
           ))
         )}
@@ -138,8 +138,8 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
               <View key={line.id} style={styles.row} wrap={false}>
                 <Text style={styles.cDesc}>{line.description}</Text>
                 <Text style={styles.cNum}>{Number(line.quantity)}</Text>
-                <Text style={styles.cMoney}>{line.clientUnitPrice ? formatCents(Math.round(Number(line.clientUnitPrice) * 100)) : '—'}</Text>
-                <Text style={styles.cMoney}>{formatCents(lineClientTotalCents(line))}</Text>
+                <Text style={styles.cMoney}>{line.clientUnitPrice ? formatUsd(Math.round(Number(line.clientUnitPrice) * 100)) : '—'}</Text>
+                <Text style={styles.cMoney}>{formatUsd(lineClientTotalCents(line))}</Text>
               </View>
             ))}
           </>
@@ -149,23 +149,23 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
         <View style={styles.totals}>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Materials</Text>
-            <Text>{formatCents(totals.materialsCents)}</Text>
+            <Text>{formatUsd(totals.materialsCents)}</Text>
           </View>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Labor</Text>
-            <Text>{formatCents(totals.laborCents)}</Text>
+            <Text>{formatUsd(totals.laborCents)}</Text>
           </View>
           {proposal.discountType && totals.discountCents > 0 && (
             <View style={styles.totalRow}>
               <Text style={[styles.totalLabel, styles.discount]}>
                 {discountLabel(proposal.discountType, proposal.discountValue ?? '0')}
               </Text>
-              <Text style={styles.discount}>−{formatCents(totals.discountCents)}</Text>
+              <Text style={styles.discount}>−{formatUsd(totals.discountCents)}</Text>
             </View>
           )}
           <View style={styles.grandRow}>
             <Text style={styles.grandLabel}>Total</Text>
-            <Text style={styles.grandValue}>${formatCents(totals.grandTotalCents)}</Text>
+            <Text style={styles.grandValue}>{formatUsd(totals.grandTotalCents)}</Text>
           </View>
         </View>
 
