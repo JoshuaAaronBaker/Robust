@@ -56,6 +56,13 @@ const styles = StyleSheet.create({
   grandLabel: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
   grandValue: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
   empty: { color: '#9ca3af', fontStyle: 'italic', paddingVertical: 5 },
+  signSection: { marginTop: 44 },
+  signHeading: { fontSize: 8, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 },
+  signRow: { flexDirection: 'row' },
+  signWide: { flex: 2, marginRight: 28 },
+  signNarrow: { flex: 1 },
+  signLine: { borderBottomWidth: 1, borderBottomColor: '#9ca3af', marginTop: 28 },
+  signLabel: { fontSize: 8, color: '#6b7280', marginTop: 4 },
   footer: { position: 'absolute', bottom: 28, left: 44, right: 44, fontSize: 8, color: '#9ca3af', textAlign: 'center' },
 });
 
@@ -159,6 +166,20 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
           <View style={styles.grandRow}>
             <Text style={styles.grandLabel}>Total</Text>
             <Text style={styles.grandValue}>${formatCents(totals.grandTotalCents)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.signSection}>
+          <Text style={styles.signHeading}>Accepted by</Text>
+          <View style={styles.signRow}>
+            <View style={styles.signWide}>
+              <View style={styles.signLine} />
+              <Text style={styles.signLabel}>Signature</Text>
+            </View>
+            <View style={styles.signNarrow}>
+              <View style={styles.signLine} />
+              <Text style={styles.signLabel}>Date</Text>
+            </View>
           </View>
         </View>
 

@@ -51,6 +51,13 @@ const styles = StyleSheet.create({
   },
   grandLabel: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
   grandValue: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
+  signSection: { marginTop: 44 },
+  signHeading: { fontSize: 8, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 },
+  signRow: { flexDirection: 'row' },
+  signWide: { flex: 2, marginRight: 28 },
+  signNarrow: { flex: 1 },
+  signLine: { borderBottomWidth: 1, borderBottomColor: '#9ca3af', marginTop: 28 },
+  signLabel: { fontSize: 8, color: '#6b7280', marginTop: 4 },
   statusTag: { fontSize: 9, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', marginTop: 2 },
   footer: { position: 'absolute', bottom: 28, left: 44, right: 44, fontSize: 8, color: '#9ca3af', textAlign: 'center' },
 });
@@ -116,6 +123,20 @@ export function PurchaseOrderDocument({ po }: { po: PurchaseOrderWithLines }) {
           <View style={styles.grandRow}>
             <Text style={styles.grandLabel}>Total</Text>
             <Text style={styles.grandValue}>${formatCents(total)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.signSection}>
+          <Text style={styles.signHeading}>Authorized by</Text>
+          <View style={styles.signRow}>
+            <View style={styles.signWide}>
+              <View style={styles.signLine} />
+              <Text style={styles.signLabel}>Signature</Text>
+            </View>
+            <View style={styles.signNarrow}>
+              <View style={styles.signLine} />
+              <Text style={styles.signLabel}>Date</Text>
+            </View>
           </View>
         </View>
 
