@@ -18,15 +18,16 @@ import {
 // Company branding. Robust issues Proposals to Clients (CONTEXT.md). Kept here as
 // the single place to adjust the letterhead until it becomes admin-configurable.
 const BRAND = {
-  company: 'Robust',
-  tagline: 'Audio / Visual Installation',
+  company: 'RAVE',
+  tagline: 'Robust Audio Visual Engineering',
 } as const;
 
 const styles = StyleSheet.create({
   page: { paddingVertical: 40, paddingHorizontal: 44, fontSize: 10, color: '#1f2937', fontFamily: 'Helvetica' },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
-  company: { fontSize: 22, fontFamily: 'Helvetica-Bold', color: '#1d4ed8' },
-  tagline: { fontSize: 9, color: '#6b7280', marginTop: 2 },
+  logoBox: { backgroundColor: '#F15A29', borderRadius: 3, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
+  logoWord: { color: '#ffffff', fontSize: 22, fontFamily: 'Helvetica-BoldOblique', letterSpacing: 1 },
+  tagline: { fontSize: 8, color: '#1f2937', marginTop: 3, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', letterSpacing: 1 },
   docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold', textAlign: 'right' },
   docMeta: { fontSize: 9, color: '#6b7280', textAlign: 'right', marginTop: 2 },
   clientBlock: { marginBottom: 18 },
@@ -74,7 +75,9 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
       <Page size="LETTER" style={styles.page}>
         <View style={styles.brandRow}>
           <View>
-            <Text style={styles.company}>{BRAND.company}</Text>
+            <View style={styles.logoBox}>
+              <Text style={styles.logoWord}>{BRAND.company}</Text>
+            </View>
             <Text style={styles.tagline}>{BRAND.tagline}</Text>
           </View>
           <View>
