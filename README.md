@@ -4,6 +4,8 @@ Order and service management for Robust Audio Visual Engineering. Next.js 16,
 React 19, Auth.js, Drizzle and PostgreSQL; Node.js 24. Projects and non-billable
 service tickets have separate lifecycles within the Job aggregate.
 
+- [Hosting evaluation — start here](docs/hosting-evaluation.md)
+- [Staff quick start](docs/quick-start.md)
 - [Domain glossary](CONTEXT.md)
 - [Daily workflow](docs/workflow.md)
 - [Azure pilot and recovery runbook](docs/azure-pilot.md)
@@ -45,8 +47,16 @@ for inspection. Azure point-in-time restore is a separate mandatory pilot gate.
 
 ## Release
 
+This repository is available for Robust's code and hosting review. Publishing
+it on GitHub does not deploy the application or copy the local database and
+uploaded documents. Hosting has not been selected; the Azure setup below is
+the currently implemented deployment option, not a requirement for the final
+hosting decision. See the hosting evaluation for the changes another host needs.
+
 The GitLab pipeline gates immutable application and migration images on lint,
 types, database regressions, browser tests, and a runtime dependency audit.
 A protected manual release runs migrations and deployment under one release
 lock. Read the runbook before enabling the pilot. No demo data, passwords,
 uploads, or local environment files belong in the release image.
+The GitLab pipeline does not run on GitHub; GitHub Actions checks and deployment
+must be configured before using GitHub as the release system.
