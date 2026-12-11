@@ -1,8 +1,12 @@
-import { auth } from '@/lib/auth';
+import { ChoiceField } from '@/components/choice-field';
+import { DeliveryHistory } from '@/components/delivery-history';
+import { redirectServiceTicket } from '@/lib/jobs/project-guard';
+import { requireJobAccess } from '@/lib/access/jobs';
+import { purchasingBlocker } from '@/lib/purchase-orders/eligibility';
 import { db } from '@/lib/db';
-import { estimates, jobs, poTemplates, vendors } from '@/lib/db/schema';
+import { jobs, poTemplates, vendors } from '@/lib/db/schema';
 import { asc, eq } from 'drizzle-orm';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import {
   addPoLine,
   approvePurchaseOrder,
@@ -39,11 +43,10 @@ const STATUS_STYLES: Record<string, string> = {
  * the branded PDF. Page checks here are UX — the server actions hold the real
  * Finance guard and lifecycle rules.
  */
-export default async function PurchaseOrdersPage({ params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) redirect('/login');
-  // Finance is the gate for the whole module (ADR 0004/0006).
-  if (!session.user.isFinance) redirect('/jobs');
+export default async function PurchaseOrdersPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
+  await redirectServiceTicket(params.id);
+  await requireJobAccess(params.id, 'finance');
 
   const job = await db.query.jobs.findFirst({
     where: eq(jobs.id, params.id),
@@ -51,23 +54,18 @@ export default async function PurchaseOrdersPage({ params }: { params: { id: str
   });
   if (!job) notFound();
 
-  const [estimate, pos, templates, vendorList] = await Promise.all([
-    db.query.estimates.findFirst({
-      where: eq(estimates.jobId, job.id),
-      columns: { id: true, approvedAt: true },
-    }),
+  const [blocker, pos, templates, vendorList] = await Promise.all([
+    purchasingBlocker(job.id),
     getPurchaseOrdersForJob(job.id),
     db.query.poTemplates.findMany({ orderBy: [asc(poTemplates.name)] }),
     db.query.vendors.findMany({ orderBy: [asc(vendors.name)] }),
   ]);
 
-  const estimateApproved = !!estimate?.approvedAt;
-
   return (
     <main className="mx-auto max-w-5xl p-8">
 
       <div className="grid gap-6">
-        <Generate jobId={job.id} estimateApproved={estimateApproved} hasPos={pos.length > 0} />
+        <Generate jobId={job.id} blocker={blocker} hasPos={pos.length > 0} />
 
         {pos.length === 0 ? (
           <p className="rounded border border-dashed p-6 text-sm text-muted-foreground">
@@ -75,11 +73,12 @@ export default async function PurchaseOrdersPage({ params }: { params: { id: str
           </p>
         ) : (
           pos.map((po) => (
-            <PurchaseOrderCard key={po.id} jobId={job.id} po={po} templateCount={templates.length} />
+            <PurchaseOrderCard key={po.id} jobId={job.id} po={po} templateCount={templates.length} canPurchase={!blocker} />
           ))
         )}
 
-        <CreateFromTemplate jobId={job.id} templates={templates} vendors={vendorList} />
+        {!blocker && <CreateFromTemplate jobId={job.id} templates={templates} vendors={vendorList} />}
+        <DeliveryHistory jobId={job.id} kind="purchase-order:%" />
       </div>
     </main>
   );
@@ -87,30 +86,30 @@ export default async function PurchaseOrdersPage({ params }: { params: { id: str
 
 function Generate({
   jobId,
-  estimateApproved,
+  blocker,
   hasPos,
 }: {
   jobId: string;
-  estimateApproved: boolean;
+  blocker: string | null;
   hasPos: boolean;
 }) {
   return (
     <section className="rounded border p-4">
       <h2 className="mb-2 font-semibold">Generate from Estimate</h2>
-      {estimateApproved ? (
+      {!blocker ? (
         <p className="mb-3 text-sm text-muted-foreground">
-          Split the approved Estimate&apos;s material lines by Vendor into one Purchase Order each.
+          Client approval is recorded. Split the approved Estimate&apos;s material lines by Vendor into one Purchase Order each. Materials without a vendor are not ordered; review their sourcing before proceeding.
           {hasPos && ' Vendors that already have a PO are skipped.'}
         </p>
       ) : (
         <p className="mb-3 text-sm text-amber-700">
-          The Estimate must be approved before Purchase Orders can be generated.
+          {blocker}
         </p>
       )}
       <form action={generatePurchaseOrders.bind(null, jobId)}>
         <button
           type="submit"
-          disabled={!estimateApproved}
+          disabled={!!blocker}
           className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90 disabled:opacity-40"
         >
           {hasPos ? 'Generate missing POs' : 'Generate Purchase Orders'}
@@ -124,12 +123,14 @@ function PurchaseOrderCard({
   jobId,
   po,
   templateCount,
+  canPurchase,
 }: {
   jobId: string;
   po: PurchaseOrder;
   templateCount: number;
+  canPurchase: boolean;
 }) {
-  const editable = po.status === 'pending';
+  const editable = po.status === 'pending' && canPurchase;
   const total = poTotalCents(po.lines);
 
   return (
@@ -192,7 +193,7 @@ function PurchaseOrderCard({
         )}
 
         {po.lines.length > 0 && <SaveTemplate jobId={jobId} poId={po.id} />}
-        {po.status === 'approved' && <Forward jobId={jobId} po={po} />}
+        {po.status === 'approved' && canPurchase && <Forward jobId={jobId} po={po} />}
       </div>
 
       {templateCount === 0 && po.lines.length > 0 && (
@@ -419,7 +420,7 @@ function CreateFromTemplate({
     <section className="rounded border p-4">
       <h2 className="mb-2 font-semibold">Create from PO Template</h2>
       <form action={createPoFromTemplate.bind(null, jobId)} className="flex flex-wrap items-center gap-2">
-        <select name="templateId" required defaultValue="" className="rounded border px-3 py-2 text-sm">
+        <ChoiceField name="templateId" required defaultValue="" className="rounded border px-3 py-2 text-sm">
           <option value="" disabled>
             — Template —
           </option>
@@ -428,8 +429,8 @@ function CreateFromTemplate({
               {t.name}
             </option>
           ))}
-        </select>
-        <select name="vendorId" required defaultValue="" className="rounded border px-3 py-2 text-sm">
+        </ChoiceField>
+        <ChoiceField name="vendorId" required defaultValue="" className="rounded border px-3 py-2 text-sm">
           <option value="" disabled>
             — Vendor —
           </option>
@@ -438,7 +439,7 @@ function CreateFromTemplate({
               {v.name}
             </option>
           ))}
-        </select>
+        </ChoiceField>
         <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Create PO
         </button>

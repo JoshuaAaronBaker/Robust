@@ -1,26 +1,29 @@
+
+import Link from 'next/link';
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
 const SECTIONS = [
+  { href: '/admin/config/approvals', title: 'Approval chain', blurb: 'Link Oscar, Ricardo, Tim, and Ganim to their reviewer accounts, in that fixed order.' },
   {
     href: '/admin/config/client-categories',
     title: 'Client Categories',
-    blurb: 'Name + billable flag. Drives the deposit/invoice fork on every Job.',
+    blurb: 'Organize clients and set defaults for new billable or non-billable work.',
   },
   {
     href: '/admin/config/project-types',
-    title: 'Project Types',
-    blurb: 'The technical axis — MATV, PA, Conference Room, Digital Signage.',
+    title: 'Project Categories',
+    blurb: 'Group work by service, such as MATV, conference rooms, or digital signage.',
   },
   {
     href: '/admin/config/production-types',
     title: 'Production Types',
-    blurb: 'The optional event axis — Production, Live Streaming, Chapel…',
+    blurb: 'Optional event categories, such as live streaming or chapel services.',
   },
   {
     href: '/admin/config/stage-options',
     title: 'Stage Options',
-    blurb: 'Dropdown option values for each workflow stage.',
+    blurb: 'Choices available when recording workflow milestones.',
   },
   {
     href: '/admin/config/vendors',
@@ -35,27 +38,27 @@ const SECTIONS = [
   {
     href: '/admin/config/estimate-templates',
     title: 'Estimate Templates',
-    blurb: 'Reusable starter line sets that seed an Estimate, tied to a type.',
+    blurb: 'Saved equipment lists to help start a worksheet.',
   },
 ];
 
 export default async function ConfigPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="mb-6 text-2xl font-bold">Configuration</h1>
+    <main className="mx-auto max-w-4xl p-4 sm:p-8">
+      <h1 className="mb-6 text-2xl font-bold">Settings</h1>
       <div className="grid gap-4 sm:grid-cols-2">
         {SECTIONS.map((s) => (
-          <a
+          <Link
             key={s.href}
             href={s.href}
-            className="rounded border p-4 hover:border-blue-500 hover:bg-blue-50"
+            className="workspace-card p-5 transition-colors hover:border-primary hover:bg-accent/30"
           >
-            <div className="font-semibold text-blue-700">{s.title}</div>
+            <div className="font-semibold">{s.title}</div>
             <p className="mt-1 text-sm text-muted-foreground">{s.blurb}</p>
-          </a>
+          </Link>
         ))}
       </div>
     </main>

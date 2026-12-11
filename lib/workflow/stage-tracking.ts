@@ -1,3 +1,4 @@
+import { projectPhase } from '@/lib/jobs/workflow';
 import { db } from '@/lib/db';
 import { jobs, stageOptions, stageRecords } from '@/lib/db/schema';
 import { asc, eq, inArray } from 'drizzle-orm';
@@ -6,7 +7,6 @@ import {
   STAGES,
   getStage,
   phaseIndex,
-  phaseOfStage,
   stagesInPhase,
   type PhaseDefinition,
   type PhaseKey,
@@ -153,7 +153,7 @@ export type BoardColumn = {
  * memory, so the board is two queries regardless of Job count.
  */
 export async function getBoardForViewer(viewer: JobListViewer): Promise<BoardColumn[]> {
-  const visibleJobs = await listJobsForViewer(viewer);
+  const visibleJobs = (await listJobsForViewer(viewer)).filter(job => job.workflow === 'project');
 
   const stageByJob = new Map<string, string[]>();
   if (visibleJobs.length > 0) {
@@ -193,7 +193,7 @@ export async function getBoardForViewer(viewer: JobListViewer): Promise<BoardCol
 /* ------------------------------------------------------------------ */
 
 /** Job statuses that put a Job in the Collections phase (ADR 0001/0012). */
-const COLLECTIONS_ACTIVE = new Set(['ready_to_invoice', 'invoiced']);
+
 const COLLECTIONS_DONE = new Set(['paid', 'closed']);
 
 /**
@@ -202,10 +202,8 @@ const COLLECTIONS_DONE = new Set(['paid', 'closed']);
  * reached, defaulting to the first phase for a not-yet-started Job. Pure — used
  * to bucket Jobs into the Dashboard's phase board.
  */
-export function phaseForJob(curStageKey: string | null, jobStatus: string): PhaseKey {
-  if (COLLECTIONS_DONE.has(jobStatus) || COLLECTIONS_ACTIVE.has(jobStatus)) return 'collections';
-  if (curStageKey) return phaseOfStage(curStageKey) ?? 'intake_estimate';
-  return 'intake_estimate';
+export function phaseForJob(_curStageKey: string | null, jobStatus: string): PhaseKey {
+  return projectPhase(jobStatus);
 }
 
 export type PhaseState = 'done' | 'current' | 'upcoming';
@@ -235,14 +233,7 @@ export async function getJobPhaseProgress(jobId: string, jobStatus: string) {
   const collectionsDone = COLLECTIONS_DONE.has(jobStatus);
 
   // Which phase is the Job currently in?
-  let currentPhaseIdx: number;
-  if (collectionsDone || COLLECTIONS_ACTIVE.has(jobStatus)) {
-    currentPhaseIdx = phaseIndex('collections');
-  } else if (curStageKey) {
-    currentPhaseIdx = phaseIndex(phaseOfStage(curStageKey)!);
-  } else {
-    currentPhaseIdx = 0; // not started — sits in the first phase
-  }
+  const currentPhaseIdx = phaseIndex(projectPhase(jobStatus));
 
   const phases: PhaseProgress[] = PHASES.map((phase, i) => {
     let completed = 0;

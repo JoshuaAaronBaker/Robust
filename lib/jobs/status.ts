@@ -8,11 +8,16 @@ import type { BadgeProps } from '@/components/ui/badge';
 type Variant = NonNullable<BadgeProps['variant']>;
 
 const STATUS: Record<string, { label: string; variant: Variant }> = {
+  coverage_pending: { label: 'Awaiting coverage approval', variant: 'pending' },
+  ready: { label: 'Ready', variant: 'brand' },
+  waiting: { label: 'Waiting', variant: 'pending' },
+  completed: { label: 'Completed', variant: 'success' },
   intake: { label: 'Intake', variant: 'neutral' },
   estimating: { label: 'Estimating', variant: 'pending' },
   pending_approval: { label: 'Pending approval', variant: 'pending' },
   approved: { label: 'Approved', variant: 'success' },
-  awaiting_deposit: { label: 'Awaiting deposit', variant: 'pending' },
+  awaiting_client_po: { label: 'Awaiting Client PO', variant: 'pending' },
+  awaiting_deposit: { label: 'Awaiting Client PO', variant: 'pending' },
   in_progress: { label: 'In progress', variant: 'brand' },
   ready_to_invoice: { label: 'Ready to invoice', variant: 'pending' },
   invoiced: { label: 'Invoiced', variant: 'pending' },

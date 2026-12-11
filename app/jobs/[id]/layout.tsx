@@ -1,11 +1,18 @@
+import { JobTabs } from '@/components/job-tabs';
+import { jobIsBillable } from '@/lib/jobs/preparation';
+
+import Link from 'next/link';
+import { requireJobAccess } from '@/lib/access/jobs';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { jobs } from '@/lib/db/schema';
+import { jobs, proposals } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { notFound, redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
-import { JobTabs, type JobTab } from '@/components/job-tabs';
+import { JobProgress } from '@/components/job-progress';
 import { jobStatusLabel, jobStatusVariant } from '@/lib/jobs/status';
+import { serviceAccess } from '@/lib/services/access';
+import { ServiceProgress } from '@/components/service-progress';
 
 /**
  * The Job hub (issue #20). A nested layout that gives every Job a single home:
@@ -17,36 +24,42 @@ import { jobStatusLabel, jobStatusVariant } from '@/lib/jobs/status';
  */
 export default async function JobLayout({
   children,
-  params,
+  params: paramsPromise,
 }: {
   children: React.ReactNode;
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await paramsPromise;
   const session = await auth();
-  if (!session?.user) redirect('/login');
+  if (!session?.user?.isActive) redirect('/login');
   const { role, isApprover, isFinance } = session.user;
 
   const job = await db.query.jobs.findFirst({
     where: eq(jobs.id, params.id),
-    with: { client: true, projectType: true, productionType: true, pm: true, category: true },
+    with: { client: true, projectType: true, productionType: true, pm: true, approver: true, category: true },
   });
   if (!job) notFound();
+  if (job.workflow === 'service') {
+    if (!(await serviceAccess(job, session.user)).view) notFound();
+    return <div><header className="border-b bg-card px-4 pt-5 sm:px-8"><div className="mx-auto max-w-6xl">
+      <Link href="/jobs?workflow=service" className="text-sm underline">← Service tickets</Link>
+      <div className="mt-3 flex flex-wrap items-center gap-3"><h1 className="text-xl font-bold">{job.client?.name} · {job.isCip ? 'CIP' : 'Service'} {job.id.slice(0, 8)}</h1><Badge variant="neutral">Non-billable</Badge><Badge variant={jobStatusVariant(job.serviceStatus!)}>{jobStatusLabel(job.serviceStatus!)}</Badge></div>
+      <ServiceProgress status={job.serviceStatus!} reason={job.blockerNote} />
+    </div></header>{children}</div>;
+  }
+  await requireJobAccess(params.id);
 
-  const canCreate = role === 'admin' || role === 'project_manager';
-  const canCollect = role === 'admin' || role === 'general_manager';
-  const billable = job.category?.isBillable ?? false;
+  const canCreate = role === 'admin' || (role === 'project_manager' && job.pmId === session.user.id);
+  const canCollect = role === 'admin' || role === 'general_manager' || isFinance;
+  const billable = jobIsBillable(job);
   const base = `/jobs/${job.id}`;
 
-  // Tab visibility mirrors each section page's own access guard.
-  const tabs: JobTab[] = [{ label: 'Overview', href: base, exact: true }];
-  if (canCreate) tabs.push({ label: 'Estimate', href: `${base}/estimate` });
-  if (canCreate) tabs.push({ label: 'Proposal', href: `${base}/proposal` });
-  if (canCreate || isApprover) tabs.push({ label: 'Review', href: `${base}/review` });
-  if (canCreate) tabs.push({ label: 'Client', href: `${base}/client` });
-  if (billable && (canCollect || canCreate)) tabs.push({ label: 'Deposit', href: `${base}/deposit` });
-  if (isFinance) tabs.push({ label: 'Purchase Orders', href: `${base}/purchase-orders` });
-  tabs.push({ label: 'Stages', href: `${base}/stages` });
-
+  const proposal = await db.query.proposals.findFirst({ where: eq(proposals.jobId, job.id), columns: { status: true } });
+  const links = [base, canCreate ? base + '/estimate' : null, canCreate || isApprover ? base + '/review' : null,
+    ['awaiting_client_po','awaiting_deposit'].includes(job.status) && (canCollect || canCreate) ? base + '/client-po' : canCreate ? base + (proposal?.status === 'draft' ? '/review' : '/client') : null,
+    base + '#work',
+    base + '#work', billable && ['admin','general_manager'].includes(role) ? base + '/billing' : null];
+  if (job.preparationStatus) { links[1] = base + '/estimate'; links.splice(1, 0, base + '/assessment'); }
   const types = [job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ');
 
   return (
@@ -63,11 +76,18 @@ export default async function JobLayout({
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {types || 'No type set'}
+            {types || 'Project Category not yet set'}
             {job.pm && <span> · PM {job.pm.name ?? job.pm.email}</span>}
           </p>
           <div className="mt-4 border-b border-transparent">
-            <JobTabs tabs={tabs} />
+            <JobProgress job={{ status: job.status, pmId: job.pmId, preparationStatus: job.preparationStatus, blockerNote: job.blockerNote, clientPoRequired: job.clientPoRequired, clientPoNumber: job.clientPoNumber ? 'Recorded' : null, clientPoDocumentUrl: job.clientPoDocumentUrl ? 'Recorded' : null, approvalReviewer: job.approver?.name ?? job.approver?.email }} proposalStatus={proposal?.status} billable={billable} links={links} />
+            <JobTabs tabs={[
+              { label: 'Overview', href: base, exact: true },
+              ...(job.preparationStatus ? [{ label: 'Assessment', href: base + '/assessment' }] : []),
+              ...(['admin', 'general_manager'].includes(role) && billable ? [{ label: 'Billing', href: base + '/billing' }] : []),
+              ...(isFinance ? [{ label: 'Purchase orders', href: base + '/purchase-orders' }] : []),
+              ...(canCreate || isApprover || isFinance || role === 'general_manager' ? [{ label: 'History & stages', href: base + '/stages' }] : []),
+            ]} />
           </div>
         </div>
       </div>

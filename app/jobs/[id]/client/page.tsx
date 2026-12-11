@@ -1,11 +1,18 @@
+import { ChoiceField } from '@/components/choice-field';
+import { DeliveryHistory } from '@/components/delivery-history';
+
+import Link from 'next/link';
+import { redirectServiceTicket } from '@/lib/jobs/project-guard';
 import { auth } from '@/lib/auth';
+import { requireJobAccess } from '@/lib/access/jobs';
 import { notFound, redirect } from 'next/navigation';
 import { getClientActionForJob, type ClientAction } from '@/lib/client-response/queries';
 import {
-  notifyClient,
+  notifyClientForm,
   recordClientResponse,
   uploadSignedProposal,
 } from '@/lib/actions/client-notification';
+import { JobActionForm } from '@/components/job-action-form';
 
 /**
  * The Client Action phase (workflow stages 14–16). The PM notifies the Client by
@@ -14,9 +21,12 @@ import {
  * notify requires a released Proposal; "Accepted/signed" signs and releases the
  * Job).
  */
-export default async function ClientActionPage({ params }: { params: { id: string } }) {
+export default async function ClientActionPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
+  await redirectServiceTicket(params.id);
+  await requireJobAccess(params.id, 'edit');
   const session = await auth();
-  if (!session?.user) redirect('/login');
+  if (!session?.user?.isActive) redirect('/login');
 
   const { role } = session.user;
   if (role !== 'admin' && role !== 'project_manager') redirect('/jobs');
@@ -28,6 +38,7 @@ export default async function ClientActionPage({ params }: { params: { id: strin
 
   return (
     <main className="mx-auto max-w-3xl p-8">
+      <h2 className="mb-4 text-xl font-semibold">Status</h2>
 
       {!proposal || proposal.status === 'draft' ? (
         <NotReleased jobId={job.id} hasProposal={!!proposal} />
@@ -37,6 +48,7 @@ export default async function ClientActionPage({ params }: { params: { id: strin
           <NotifyClient action={action} />
           <ReceiveFromClient action={action} />
           <RecordResponse action={action} />
+          <DeliveryHistory jobId={job.id} kind="proposal" />
         </div>
       )}
     </main>
@@ -48,12 +60,12 @@ function NotReleased({ jobId, hasProposal }: { jobId: string; hasProposal: boole
     <section className="max-w-xl rounded border border-dashed p-6 text-sm text-muted-foreground">
       <p className="mb-3">
         {hasProposal
-          ? 'This Proposal has not been released to the Client yet. It must clear management review and be sent before the Client can be notified.'
+          ? 'This Proposal has not been released to the Client yet. It must clear management review and be released before the Client can be notified.'
           : 'This Job has no Proposal yet.'}
       </p>
-      <a href={`/jobs/${jobId}/review`} className="text-brand hover:underline">
+      <Link href={`/jobs/${jobId}/review`} className="text-brand hover:underline">
         Go to Management Review →
-      </a>
+      </Link>
     </section>
   );
 }
@@ -63,9 +75,9 @@ function SignedBanner({ action }: { action: ClientAction }) {
   return (
     <section className="rounded border border-emerald-600/40 bg-emerald-500/10 p-4">
       <p className="text-sm font-medium text-green-800">
-        Proposal signed{at ? ` on ${at.toLocaleDateString()}` : ''} — the Job is released into its
-        work phase.
+        Proposal signed{at ? ` on ${at.toLocaleDateString()}` : ''} — client approval recorded. Check Client PO authorization before starting billable work.
       </p>
+      <Link className="mt-3 inline-block text-sm underline" href={`/jobs/${action.job.id}/client-po`}>Confirm Client PO and authorize work →</Link>
     </section>
   );
 }
@@ -87,23 +99,16 @@ function NotifyClient({ action }: { action: ClientAction }) {
       <StageHeading number={14} name="Notify Client" />
       {to ? (
         <p className="mb-3 text-sm text-muted-foreground">
-          Email the Proposal PDF to <span className="font-medium">{to}</span>.
+          Email the released, immutable Proposal PDF to <span className="font-medium">{to}</span>.
         </p>
       ) : (
         <p className="mb-3 text-sm text-amber-700">
           This Job has no Client contact email — add one on the Job before notifying.
         </p>
       )}
+      <p className="mb-3 text-sm"><a className="underline" href={`/jobs/${job.id}/proposal/pdf`}>Review the exact released version before sending</a></p>
       <div className="flex items-center gap-4">
-        <form action={notifyClient.bind(null, job.id)}>
-          <button
-            type="submit"
-            disabled={!to}
-            className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90 disabled:opacity-40"
-          >
-            {notifiedAt ? 'Resend Proposal email' : 'Send Proposal email'}
-          </button>
-        </form>
+        <JobActionForm action={notifyClientForm.bind(null, job.id)} submitLabel={notifiedAt ? 'Proposal email sent' : 'Send released Proposal email'} pendingLabel="Sending…" disabled={!to || !!notifiedAt}>{null}</JobActionForm>
         {notifiedAt && (
           <span className="text-sm text-muted-foreground">Last sent {notifiedAt.toLocaleDateString()}</span>
         )}
@@ -122,13 +127,13 @@ function ReceiveFromClient({ action }: { action: ClientAction }) {
       {url && (
         <p className="mb-3 text-sm text-muted-foreground">
           Signed document on file:{' '}
-          <a href={url} className="text-brand hover:underline" target="_blank" rel="noreferrer">
+          <Link href={url} className="text-brand hover:underline" target="_blank" rel="noreferrer">
             view
-          </a>
+          </Link>
           {receivedAt && <span className="text-muted-foreground"> · uploaded {receivedAt.toLocaleDateString()}</span>}
         </p>
       )}
-      <form action={uploadSignedProposal.bind(null, job.id)} className="flex items-center gap-2">
+      {proposal?.status !== 'signed' && <form action={uploadSignedProposal.bind(null, job.id)} className="flex items-center gap-2">
         <input
           name="document"
           type="file"
@@ -141,7 +146,7 @@ function ReceiveFromClient({ action }: { action: ClientAction }) {
         >
           {url ? 'Replace' : 'Upload'}
         </button>
-      </form>
+      </form>}
     </section>
   );
 }
@@ -169,7 +174,7 @@ function RecordResponse({ action }: { action: ClientAction }) {
         </p>
       ) : (
         <form action={recordClientResponse.bind(null, job.id)} className="flex items-center gap-2">
-          <select
+          <ChoiceField
             name="optionId"
             required
             defaultValue=""
@@ -183,7 +188,7 @@ function RecordResponse({ action }: { action: ClientAction }) {
                 {o.label}
               </option>
             ))}
-          </select>
+          </ChoiceField>
           <button
             type="submit"
             className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"

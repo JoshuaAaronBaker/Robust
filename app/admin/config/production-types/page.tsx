@@ -10,7 +10,7 @@ import {
 
 export default async function ProductionTypesPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const types = await db.select().from(productionTypes).orderBy(productionTypes.name);
 

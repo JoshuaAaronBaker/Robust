@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
@@ -19,11 +21,11 @@ function isActive(pathname: string, tab: JobTab): boolean {
 export function JobTabs({ tabs }: { tabs: JobTab[] }) {
   const pathname = usePathname() ?? '';
   return (
-    <nav className="-mb-px flex gap-1 overflow-x-auto">
+    <nav aria-label="Job sections" className="-mb-px flex gap-1 overflow-x-auto">
       {tabs.map((tab) => {
         const active = isActive(pathname, tab);
         return (
-          <a
+          <Link
             key={tab.href}
             href={tab.href}
             aria-current={active ? 'page' : undefined}
@@ -35,7 +37,7 @@ export function JobTabs({ tabs }: { tabs: JobTab[] }) {
             )}
           >
             {tab.label}
-          </a>
+          </Link>
         );
       })}
     </nav>

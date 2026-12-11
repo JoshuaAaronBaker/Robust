@@ -1,3 +1,6 @@
+import { ChoiceField } from '@/components/choice-field';
+
+import Link from 'next/link';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
@@ -6,7 +9,7 @@ import { createUser, deactivateUser, reactivateUser } from '@/lib/actions/users'
 
 export default async function UsersPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const allUsers = await db
     .select({
@@ -53,9 +56,9 @@ export default async function UsersPage() {
                 </span>
               </td>
               <td className="py-2 space-x-2">
-                <a href={`/admin/users/${u.id}/edit`} className="text-brand hover:underline">
+                <Link href={`/admin/users/${u.id}/edit`} className="text-brand hover:underline">
                   Edit
-                </a>
+                </Link>
                 <form action={u.isActive ? deactivateUser.bind(null, u.id) : reactivateUser.bind(null, u.id)} className="inline">
                   <button type="submit" className="text-muted-foreground hover:underline">
                     {u.isActive ? 'Deactivate' : 'Reactivate'}
@@ -72,12 +75,12 @@ export default async function UsersPage() {
         <input name="name" placeholder="Full name" className="rounded border px-3 py-2 text-sm" />
         <input name="email" type="email" required placeholder="Email" className="rounded border px-3 py-2 text-sm" />
         <input name="password" type="password" required placeholder="Password" className="rounded border px-3 py-2 text-sm" />
-        <select name="role" className="rounded border px-3 py-2 text-sm">
+        <ChoiceField name="role" className="rounded border px-3 py-2 text-sm">
           <option value="employee">Employee</option>
           <option value="project_manager">Project Manager</option>
           <option value="general_manager">General Manager</option>
           <option value="admin">Admin</option>
-        </select>
+        </ChoiceField>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="isApprover" /> Approver
         </label>

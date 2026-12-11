@@ -1,3 +1,6 @@
+import { ChoiceField } from '@/components/choice-field';
+
+import Link from 'next/link';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import {
@@ -18,12 +21,13 @@ import {
 } from '@/lib/actions/estimate-templates';
 
 export default async function EstimateTemplateDetailPage({
-  params,
+  params: paramsPromise,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await paramsPromise;
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const template = await db.query.estimateTemplates.findFirst({
     where: eq(estimateTemplates.id, params.id),
@@ -51,37 +55,37 @@ export default async function EstimateTemplateDetailPage({
 
   return (
     <main className="mx-auto max-w-4xl p-8">
-      <a href="/admin/config/estimate-templates" className="text-sm text-muted-foreground hover:underline">
+      <Link href="/admin/config/estimate-templates" className="text-sm text-muted-foreground hover:underline">
         ← Estimate Templates
-      </a>
+      </Link>
       <h1 className="mb-6 mt-2 text-2xl font-bold">{template.name}</h1>
 
       {/* Template meta */}
       <form action={updateEstimateTemplate.bind(null, template.id)} className="grid max-w-xl gap-3">
         <input name="name" defaultValue={template.name} required className="rounded border px-3 py-2 text-sm" />
         <div className="grid grid-cols-2 gap-3">
-          <label className="grid gap-1 text-sm">
-            Project Type
-            <select name="projectTypeId" className="rounded border px-3 py-2" defaultValue={template.projectTypeId ?? ''}>
+          <div className="grid gap-1 text-sm">
+            Project Category
+            <ChoiceField label="Project Category" name="projectTypeId" className="rounded border px-3 py-2" defaultValue={template.projectTypeId ?? ''}>
               <option value="">— Any —</option>
               {projTypes.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
+            </ChoiceField>
+          </div>
+          <div className="grid gap-1 text-sm">
             Production Type
-            <select name="productionTypeId" className="rounded border px-3 py-2" defaultValue={template.productionTypeId ?? ''}>
+            <ChoiceField label="Production Type" name="productionTypeId" className="rounded border px-3 py-2" defaultValue={template.productionTypeId ?? ''}>
               <option value="">— Any —</option>
               {prodTypes.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </ChoiceField>
+          </div>
         </div>
         <div>
           <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
@@ -119,9 +123,9 @@ export default async function EstimateTemplateDetailPage({
                     >
                       <input name="description" defaultValue={line.description} required className="rounded border px-2 py-1" />
                       <input name="modelNumber" defaultValue={line.modelNumber ?? ''} placeholder="Model #" className="rounded border px-2 py-1" />
-                      <select name="vendorId" className="rounded border px-2 py-1" defaultValue={line.vendorId ?? ''}>
+                      <ChoiceField name="vendorId" className="rounded border px-2 py-1" defaultValue={line.vendorId ?? ''}>
                         {vendorOptions}
-                      </select>
+                      </ChoiceField>
                       <input name="quantity" type="number" step="0.01" min="0" defaultValue={line.quantity} className="rounded border px-2 py-1 text-right" />
                       <input name="wholesaleUnitCost" type="number" step="0.01" min="0" defaultValue={line.wholesaleUnitCost ?? ''} placeholder="0.00" className="rounded border px-2 py-1 text-right" />
                       <button type="submit" className="text-brand hover:underline">
@@ -144,7 +148,7 @@ export default async function EstimateTemplateDetailPage({
       {/* Add from catalog */}
       <h3 className="mb-2 mt-8 font-semibold">Add line from Catalog</h3>
       <form action={addTemplateLine.bind(null, template.id)} className="flex max-w-2xl items-center gap-2">
-        <select name="catalogItemId" required className="flex-1 rounded border px-3 py-2 text-sm" defaultValue="">
+        <ChoiceField name="catalogItemId" required className="flex-1 rounded border px-3 py-2 text-sm" defaultValue="">
           <option value="" disabled>
             Pick a catalog item…
           </option>
@@ -154,7 +158,7 @@ export default async function EstimateTemplateDetailPage({
               {c.modelNumber ? ` (${c.modelNumber})` : ''}
             </option>
           ))}
-        </select>
+        </ChoiceField>
         <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="w-20 rounded border px-2 py-2 text-right text-sm" />
         <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Add
@@ -166,9 +170,9 @@ export default async function EstimateTemplateDetailPage({
       <form action={addTemplateLine.bind(null, template.id)} className="grid max-w-3xl grid-cols-[2fr_1fr_1.2fr_0.6fr_0.8fr_auto] items-center gap-2">
         <input name="description" required placeholder="Description" className="rounded border px-3 py-2 text-sm" />
         <input name="modelNumber" placeholder="Model #" className="rounded border px-3 py-2 text-sm" />
-        <select name="vendorId" className="rounded border px-3 py-2 text-sm" defaultValue="">
+        <ChoiceField name="vendorId" className="rounded border px-3 py-2 text-sm" defaultValue="">
           {vendorOptions}
-        </select>
+        </ChoiceField>
         <input name="quantity" type="number" step="0.01" min="0" defaultValue="1" className="rounded border px-2 py-2 text-right text-sm" />
         <input name="wholesaleUnitCost" type="number" step="0.01" min="0" placeholder="0.00" className="rounded border px-2 py-2 text-right text-sm" />
         <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">

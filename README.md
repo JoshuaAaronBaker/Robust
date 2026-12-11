@@ -1,93 +1,52 @@
-# Robust
+# Robust / RAVE
 
+Order and service management for Robust Audio Visual Engineering. Next.js 16,
+React 19, Auth.js, Drizzle and PostgreSQL; Node.js 24. Projects and non-billable
+service tickets have separate lifecycles within the Job aggregate.
 
+- [Domain glossary](CONTEXT.md)
+- [Daily workflow](docs/workflow.md)
+- [Azure pilot and recovery runbook](docs/azure-pilot.md)
+- [Pilot architecture decisions](docs/adr/0020-controlled-azure-pilot.md)
 
-## Getting started
+## Local development
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Use Node 24 and a separate local PostgreSQL database. Copy `.env.example` to
+`.env.local`, set a local `DATABASE_URL` and a random `AUTH_SECRET`, then run
+`npm ci`. Apply migrations with `DATABASE_URL` exported and
+`node scripts/migrate.mjs`. The migration command deliberately does not load an
+environment file. Run `npm run dev` for port 3000.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+`npm run db:seed` and `npm run db:seed:demo` are local-development-only helpers.
+Never point them at pilot data. Stage options can be configured through the admin
+UI. Reviewers must be assigned explicitly to Oscar → Ricardo → Tim → Ganim.
+Local files live in `.data/documents`; keep that directory outside source control.
+SMTP must be configured to send; missing configuration is a visible failure.
 
-## Add your files
+## Isolated checks
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Create a disposable database named `robust_test` (or `robust_test_<suffix>`).
+Set `TEST_DATABASE_URL` in `.env.test.local`; tests refuse other database names
+and never load the development database configuration. Apply migrations to that
+explicit test URL first. A local convenience server is available with
+`node scripts/test-database.mjs`; it prints its temporary connection-file path.
 
-```
-cd existing_repo
-git remote add origin https://gitlab.lasierra.edu/apps/robust.git
-git branch -M main
-git push -uf origin main
-```
+Run `npm run lint`, `npm run typecheck`, and `npm test`. Browser tests require a
+production build made with the test database, `DEPLOYMENT_ENV=test`,
+`NEXT_DIST_DIR=.next-test`, and a test-only `AUTH_SECRET`. Then run
+`npx playwright install chromium` and `npm run test:e2e`. Tests launch the
+standalone app on port 3100 and create dedicated test users; they do not reuse
+port 3000. `PLAYWRIGHT_EXECUTABLE_PATH` optionally selects an installed Chromium.
 
-## Integrate with your tools
+`node scripts/test-restore.mjs` rehearses logical backup/restore against the test
+database only; it requires matching `pg_dump`/`pg_restore` on PATH (or
+`POSTGRES_BIN`). It leaves a uniquely named restored test database and backup
+for inspection. Azure point-in-time restore is a separate mandatory pilot gate.
 
-* [Set up project integrations](https://gitlab.lasierra.edu/apps/robust/-/settings/integrations)
+## Release
 
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+The GitLab pipeline gates immutable application and migration images on lint,
+types, database regressions, browser tests, and a runtime dependency audit.
+A protected manual release runs migrations and deployment under one release
+lock. Read the runbook before enabling the pilot. No demo data, passwords,
+uploads, or local environment files belong in the release image.

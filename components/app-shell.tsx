@@ -1,8 +1,11 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
+import { ActionPanel } from '@/components/action-panel';
 import { Brand } from '@/components/brand';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,13 +32,13 @@ type ShellUser = {
 type NavItem = { label: string; href: string };
 
 const PRIMARY_NAV: NavItem[] = [
-  { label: 'Dashboard', href: '/' },
+  { label: 'Workspace', href: '/' },
   { label: 'Jobs', href: '/jobs' },
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { label: 'Users', href: '/admin/users' },
-  { label: 'Configuration', href: '/admin/config' },
+  { label: 'Staff', href: '/admin/users' },
+  { label: 'Settings', href: '/admin/config' },
 ];
 
 /** Bare-layout routes: the shell is suppressed so they fill the screen. */
@@ -57,12 +60,12 @@ function NavLink({
 }) {
   const active = isActive(pathname, item.href);
   return (
-    <a
+    <Link
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+        'flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
         active
           ? 'bg-accent text-accent-foreground'
           : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
@@ -73,7 +76,7 @@ function NavLink({
         aria-hidden
       />
       {item.label}
-    </a>
+    </Link>
   );
 }
 
@@ -90,9 +93,9 @@ function SidebarNav({
   return (
     <>
       <div className="px-5 py-5">
-        <a href="/" aria-label="RAVE home" onClick={onNavigate}>
+        <Link href="/" aria-label="RAVE home" onClick={onNavigate}>
           <Brand size="md" />
-        </a>
+        </Link>
       </div>
       <nav className="flex flex-1 flex-col gap-1 px-3">
         {PRIMARY_NAV.map((item) => (
@@ -109,6 +112,7 @@ function SidebarNav({
           </div>
         )}
       </nav>
+      <div className="p-3"><ActionPanel title="Quick guide"><p className="text-sm text-muted-foreground">Start in Workspace for work that needs your attention. Use Jobs to search for a client or request.</p><ol className="grid gap-5 text-sm"><li><strong>1. Open the job.</strong><p className="mt-1 text-muted-foreground">The progress tracker shows where it is. “Next action” explains what happens next and who is responsible.</p></li><li><strong>2. Choose a task.</strong><p className="mt-1 text-muted-foreground">Click a labeled task button. Small choices appear as cards; use search to find clients, staff, or equipment.</p></li><li><strong>3. Save your work.</strong><p className="mt-1 text-muted-foreground">Use the save button to apply your changes. Closing a window or pressing Escape does not submit it. Guided forms keep your entries when you go Back.</p></li></ol><div className="rounded-xl bg-muted p-4 text-sm"><strong>Projects</strong><p className="mt-1">Request → Assignment → Assessment → Worksheet → Four approvals → Client approval → Purchasing and work → Billing.</p></div><div className="rounded-xl bg-muted p-4 text-sm"><strong>Service and CIP</strong><p className="mt-1">Request coverage → Approval → Record hours and materials → Complete. CIP also tracks hours remaining in the allowance.</p></div></ActionPanel></div>
     </>
   );
 }
@@ -136,7 +140,7 @@ export function AppFrame({ user, children }: { user: ShellUser | null; children:
   return (
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:flex">
+      <aside className="hidden w-52 shrink-0 flex-col border-r border-border bg-card md:flex">
         <SidebarNav role={user!.role} pathname={pathname} />
       </aside>
 

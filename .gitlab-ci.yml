@@ -1,49 +1,83 @@
-stages:
-  - build
-  - deploy
+stages: [verify, build, container_verify, release]
 
-variables:
-  IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
-  IMAGE_LATEST: $CI_REGISTRY_IMAGE:latest
+verify:
+  stage: verify
+  image: node:24-bookworm
+  services:
+    - name: postgres:16
+      alias: postgres
+  variables:
+    POSTGRES_DB: robust_test
+    POSTGRES_USER: robust_test
+    POSTGRES_PASSWORD: ci-only-password
+    TEST_DATABASE_URL: postgresql://robust_test:ci-only-password@postgres:5432/robust_test
+    DATABASE_URL: postgresql://robust_test:ci-only-password@postgres:5432/robust_test
+    DEPLOYMENT_ENV: test
+    AUTH_SECRET: ci-only-session-secret-at-least-32-characters
+    NEXT_DIST_DIR: .next-test
+    DOCUMENT_ROOT: /tmp/robust-test-documents
+    TEST_BASE_URL: http://127.0.0.1:3100
+  script:
+    - npm ci
+    - node scripts/migrate.mjs
+    - npm run lint
+    - npm run typecheck
+    - npm audit --omit=dev --audit-level=high
+    - npm run build
+    - npx playwright install --with-deps chromium
+    - npm run test:e2e
+    - npm test
+  artifacts:
+    when: always
+    paths: [test-results/, playwright-report/]
+
+.azure:
+  tags: [robust-azure]
+  id_tokens:
+    AZURE_OIDC_TOKEN:
+      aud: api://AzureADTokenExchange
+  before_script:
+    - az login --service-principal --username "$AZURE_DEPLOY_CLIENT_ID" --tenant "$AZURE_TENANT_ID" --federated-token "$AZURE_OIDC_TOKEN" --output none
+    - az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 build:
+  extends: .azure
   stage: build
-  image: docker:26
-  services:
-    - docker:26-dind
-  before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
-    - docker build -t $IMAGE -t $IMAGE_LATEST .
-    - docker push $IMAGE
-    - docker push $IMAGE_LATEST
-  only:
-    - main
+    - az bicep build --file infra/azure/main.bicep --outfile /tmp/robust-template.json
+    - az acr build --registry "$AZURE_REGISTRY" --image "robust:$CI_COMMIT_SHA" --file Dockerfile --target runner .
+    - az acr build --registry "$AZURE_REGISTRY" --image "robust-migrate:$CI_COMMIT_SHA" --file Dockerfile --target migrator .
 
-deploy:
-  stage: deploy
-  image: alpine:3.19
-  before_script:
-    - apk add --no-cache openssh-client
-    - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - ssh-keyscan -H $SERVER_HOST >> ~/.ssh/known_hosts
+container_verify:
+  extends: .azure
+  stage: container_verify
+  resource_group: robust-container-tests
   script:
-    - |
-      ssh $SERVER_USER@$SERVER_HOST "
-        docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY &&
-        docker pull $IMAGE_LATEST &&
-        docker stop robust-app || true &&
-        docker rm robust-app || true &&
-        docker run -d \
-          --name robust-app \
-          --restart unless-stopped \
-          -p 3000:3000 \
-          -e DATABASE_URL=$DATABASE_URL \
-          $IMAGE_LATEST
-      "
-  only:
-    - main
-  needs:
-    - build
+    - npm ci
+    - npx playwright install chromium
+    - az acr login --name "$AZURE_REGISTRY"
+    - bash scripts/test-container.sh
+  artifacts:
+    when: always
+    paths: [test-results/]
+
+
+release:
+  extends: .azure
+  stage: release
+  resource_group: robust-pilot-release
+  when: manual
+  allow_failure: false
+  environment:
+    name: pilot
+    url: https://$AZURE_APP.azurewebsites.net
+  script:
+    - az acr login --name "$AZURE_REGISTRY"
+    - export DATABASE_URL="$(az keyvault secret show --vault-name "$AZURE_VAULT" --name database-url --query value -o tsv)"
+    - docker run --rm -e DATABASE_URL "$AZURE_REGISTRY.azurecr.io/robust-migrate:$CI_COMMIT_SHA"
+    - unset DATABASE_URL
+    - az webapp config container set --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_APP" --container-image-name "$AZURE_REGISTRY.azurecr.io/robust:$CI_COMMIT_SHA" --output none
+    - az webapp restart --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_APP"
+    - node scripts/check-release.mjs "https://$AZURE_APP.azurewebsites.net"

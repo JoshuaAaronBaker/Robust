@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 // and revalidatePath (mirrors client-notification.test.ts). The session object
 // is mutated per-test to flip the Finance capability for the 403 case.
 const session: { user: Record<string, unknown> } = {
-  user: { id: 'unset', role: 'project_manager', isFinance: true },
+  user: { id: 'unset', role: 'project_manager', isActive: true, isFinance: true },
 };
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => session) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -18,6 +18,7 @@ import {
   jobs,
   lineItems,
   poTemplates,
+  proposals,
   purchaseOrderLines,
   purchaseOrders,
   stageRecords,
@@ -48,18 +49,17 @@ let clientId: string;
 let categoryId: string;
 let vendorAId: string;
 let vendorBId: string;
-let vendorAEmail = 'vendor-a@po.test';
-let lineAId: string; // estimate material line, vendor A
-let lineBId: string; // estimate material line, vendor B
+const vendorAEmail = 'vendor-a@po.test';
 
 const captured: OutboundEmail[] = [];
 
 /** Seed a Job with an Estimate; `approved` stamps the Estimate approval. */
-async function seedJob(opts: { approved: boolean; withVendors: boolean }) {
+async function seedJob(opts: { approved: boolean; withVendors: boolean; accepted?: boolean }) {
   const [job] = await db
     .insert(jobs)
     .values({ clientId, categoryId, status: 'approved' })
     .returning();
+  await db.insert(proposals).values({ jobId: job.id, status: opts.accepted === false ? 'sent' : 'signed', signedAt: opts.accepted === false ? null : new Date() });
   const [estimate] = await db
     .insert(estimates)
     .values({ jobId: job.id, approvedAt: opts.approved ? new Date() : null })
@@ -105,10 +105,10 @@ async function seedJob(opts: { approved: boolean; withVendors: boolean }) {
 beforeAll(async () => {
   const [finance] = await db
     .insert(users)
-    .values({ email: `${TAG}-finance@example.com`, name: 'Test Finance', role: 'project_manager', isFinance: true })
+    .values({ email: `${TAG}-finance@example.com`, name: 'Test Finance', role: 'project_manager', isActive: true, isFinance: true })
     .returning();
   financeId = finance.id;
-  session.user = { id: financeId, role: 'project_manager', isFinance: true };
+  session.user = { id: financeId, role: 'project_manager', isActive: true, isFinance: true };
 
   const [vendorA] = await db
     .insert(vendors)
@@ -128,8 +128,9 @@ beforeAll(async () => {
   clientId = client.id;
 });
 
-beforeEach(() => {
-  session.user = { id: financeId, role: 'project_manager', isFinance: true };
+beforeEach(async () => {
+  await db.update(users).set({ isActive: true, isFinance: true }).where(eq(users.id, financeId));
+  session.user = { id: financeId, role: 'project_manager', isActive: true, isFinance: true };
   captured.length = 0;
   setMailerForTests({
     async send(email) {
@@ -161,9 +162,46 @@ afterAll(async () => {
 describe('Purchase Order generation + PO PDF (issue #10)', () => {
   it('refuses to generate POs until the Estimate is approved', async () => {
     const { jobId } = await seedJob({ approved: false, withVendors: true });
-    await expect(generatePurchaseOrders(jobId)).rejects.toThrow(/approved/i);
+    await expect(generatePurchaseOrders(jobId)).rejects.toThrow(/approval/i);
     const pos = await db.select().from(purchaseOrders).where(eq(purchaseOrders.jobId, jobId));
     expect(pos).toHaveLength(0);
+  });
+
+  it('requires client acceptance for generation and templates, not just management approval', async () => {
+    const { jobId } = await seedJob({ approved: true, withVendors: true, accepted: false });
+    const form = new FormData(); form.set('templateId', crypto.randomUUID()); form.set('vendorId', vendorAId);
+    await expect(generatePurchaseOrders(jobId)).rejects.toThrow(/client approval/i);
+    await expect(createPoFromTemplate(jobId, form)).rejects.toThrow(/client approval/i);
+    expect(await db.select().from(purchaseOrders).where(eq(purchaseOrders.jobId, jobId))).toHaveLength(0);
+    await db.update(proposals).set({ status: 'signed', signedAt: new Date() }).where(eq(proposals.jobId, jobId));
+    const results = await Promise.allSettled([generatePurchaseOrders(jobId), generatePurchaseOrders(jobId)]);
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await db.select().from(purchaseOrders).where(eq(purchaseOrders.jobId, jobId))).toHaveLength(2);
+  });
+
+  it('blocks pending order edits, approval and forwarding when client acceptance is missing', async () => {
+    const { jobId } = await seedJob({ approved: true, withVendors: true });
+    await generatePurchaseOrders(jobId);
+    const po = (await db.query.purchaseOrders.findFirst({ where: eq(purchaseOrders.jobId, jobId) }))!;
+    await db.update(proposals).set({ status: 'sent', signedAt: null }).where(eq(proposals.jobId, jobId));
+    const form = new FormData(); form.set('description', 'Blocked edit');
+    await expect(addPoLine(po.id, jobId, form)).rejects.toThrow(/client approval/i);
+    await expect(approvePurchaseOrder(po.id, jobId)).rejects.toThrow(/client approval/i);
+    await expect(forwardPurchaseOrder(po.id, jobId, form)).rejects.toThrow(/client approval/i);
+    await cancelPurchaseOrder(po.id, jobId); // cleanup remains possible
+  });
+
+  it('rejects deactivated Finance accounts and closed or non-billable jobs', async () => {
+    const { jobId } = await seedJob({ approved: true, withVendors: true });
+    await db.update(users).set({ isActive: false }).where(eq(users.id, financeId));
+    await expect(generatePurchaseOrders(jobId)).rejects.toThrow(/Forbidden/);
+    await db.update(users).set({ isActive: true }).where(eq(users.id, financeId));
+    for (const status of ['cancelled', 'closed', 'paid'] as const) {
+      await db.update(jobs).set({ status }).where(eq(jobs.id, jobId));
+      await expect(generatePurchaseOrders(jobId)).rejects.toThrow(/closed/);
+    }
+    await db.update(jobs).set({ status: 'approved', isBillable: false }).where(eq(jobs.id, jobId));
+    await expect(generatePurchaseOrders(jobId)).rejects.toThrow(/billable project/);
   });
 
   it('splits the approved Estimate into one PO per Vendor, keeping source line refs', async () => {
@@ -332,6 +370,24 @@ describe('Purchase Order generation + PO PDF (issue #10)', () => {
     await expect(deletePurchaseOrder(poApprove.id, seed.jobId)).rejects.toThrow(/locked|pending/i);
   });
 
+  it('serializes approval with simultaneous edits and freezes the approved result', async () => {
+    const { jobId } = await seedJob({ approved: true, withVendors: true });
+    await generatePurchaseOrders(jobId);
+    const po = await db.query.purchaseOrders.findFirst({ where: eq(purchaseOrders.jobId, jobId), with: { lines: true } });
+    const line = po!.lines[0];
+    const edit = new FormData();
+    edit.set('description', 'Concurrent edit'); edit.set('quantity', '3'); edit.set('wholesaleUnitCost', '12.50');
+    const results = await Promise.allSettled([approvePurchaseOrder(po!.id, jobId), updatePoLine(line.id, po!.id, jobId, edit)]);
+    expect(results[0].status).toBe('fulfilled');
+    const approved = await db.query.purchaseOrders.findFirst({ where: eq(purchaseOrders.id, po!.id), with: { lines: true } });
+    expect(approved!.status).toBe('approved');
+    const frozen = JSON.stringify(approved!.lines);
+    await expect(updatePoLine(line.id, po!.id, jobId, edit)).rejects.toThrow(/locked|pending/i);
+    const after = await db.query.purchaseOrders.findFirst({ where: eq(purchaseOrders.id, po!.id), with: { lines: true } });
+    expect(JSON.stringify(after!.lines)).toBe(frozen);
+    expect(approved!.lines.find(l => l.id === line.id)!.description).toBe(results[1].status === 'fulfilled' ? 'Concurrent edit' : line.description);
+  });
+
   it('forwards an approved PO PDF by email and audits it', async () => {
     const { jobId } = await seedJob({ approved: true, withVendors: true });
     await generatePurchaseOrders(jobId);
@@ -364,7 +420,8 @@ describe('Purchase Order generation + PO PDF (issue #10)', () => {
     await generatePurchaseOrders(jobId);
     const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.jobId, jobId)).limit(1);
 
-    session.user = { id: financeId, role: 'project_manager', isFinance: false };
+    session.user = { id: financeId, role: 'project_manager', isActive: true, isFinance: false };
+    await db.update(users).set({ isFinance: false }).where(eq(users.id, financeId));
     await expect(approvePurchaseOrder(po.id, jobId)).rejects.toThrow(/forbidden/i);
 
     const [unchanged] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, po.id));

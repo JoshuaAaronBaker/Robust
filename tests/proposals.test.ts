@@ -1,13 +1,16 @@
+import { versioned } from './helpers/worksheet';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 
 // The server actions guard on the session and call revalidatePath; stub both so
 // we drive the real action code against the real database (mirrors estimates.test.ts).
+const identity = vi.hoisted(() => ({ id: '' }));
 vi.mock('@/lib/auth', () => ({
-  auth: vi.fn(async () => ({ user: { id: 'proposal-test', role: 'project_manager' } })),
+  auth: vi.fn(async () => ({ user: { id: identity.id, role: 'admin', isActive: true } })),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import {
+  users,
   clientCategories,
   clients,
   estimates,
@@ -15,7 +18,7 @@ import {
   lineItems,
   vendors,
 } from '@/lib/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import pool, { db } from '@/lib/db';
 import {
   addLaborLine,
@@ -51,10 +54,13 @@ async function cleanup() {
   if (clientId) await db.delete(clients).where(eq(clients.id, clientId));
   if (categoryId) await db.delete(clientCategories).where(eq(clientCategories.id, categoryId));
   if (vendorId) await db.delete(vendors).where(eq(vendors.id, vendorId));
+  if (identity.id) await db.delete(users).where(eq(users.id, identity.id));
 }
 
 beforeAll(async () => {
   await cleanup();
+  const [actor] = await db.insert(users).values({ email: 'proposal-worksheet@test.local', name: 'Worksheet test', role: 'admin' }).returning();
+  identity.id = actor.id;
 
   const [vendor] = await db.insert(vendors).values({ name: `${TAG} Vendor` }).returning();
   vendorId = vendor.id;
@@ -132,7 +138,7 @@ describe('Proposal builder (issue #6)', () => {
   it('sets client price per material line and derives the markup %', async () => {
     const priceForm = new FormData();
     priceForm.set('clientUnitPrice', '750.00'); // wholesale 500 → 50% markup
-    await setLineClientPrice(projectorLineId, jobId, priceForm);
+    await setLineClientPrice(projectorLineId, jobId, await versioned(jobId, priceForm));
 
     const proposal = await getProposalForJob(jobId);
     const projector = materialLines(proposal!.lineItems).find((l) => l.id === projectorLineId)!;
@@ -143,7 +149,7 @@ describe('Proposal builder (issue #6)', () => {
     const mount = materialLines(proposal!.lineItems).find((l) => l.modelNumber === null)!;
     const mountForm = new FormData();
     mountForm.set('clientUnitPrice', '80.00');
-    await setLineClientPrice(mount.id, jobId, mountForm);
+    await setLineClientPrice(mount.id, jobId, await versioned(jobId, mountForm));
   });
 
   it('adds, edits, and removes Labor lines (Proposal-only, no wholesale)', async () => {
@@ -151,10 +157,10 @@ describe('Proposal builder (issue #6)', () => {
     addForm.set('description', `${TAG} Install`);
     addForm.set('quantity', '4');
     addForm.set('clientUnitPrice', '100.00');
-    await addLaborLine(estimateId, jobId, addForm);
+    await addLaborLine(estimateId, jobId, await versioned(jobId, addForm));
 
     let proposal = await getProposalForJob(jobId);
-    let labor = laborLines(proposal!.lineItems);
+    const labor = laborLines(proposal!.lineItems);
     expect(labor).toHaveLength(1);
     expect(labor[0].wholesaleUnitCost).toBeNull();
 
@@ -163,7 +169,7 @@ describe('Proposal builder (issue #6)', () => {
     editForm.set('description', `${TAG} Install`);
     editForm.set('quantity', '4');
     editForm.set('clientUnitPrice', '125.00');
-    await updateLaborLine(labor[0].id, jobId, editForm);
+    await updateLaborLine(labor[0].id, jobId, await versioned(jobId, editForm));
 
     proposal = await getProposalForJob(jobId);
     expect(Number(laborLines(proposal!.lineItems)[0].clientUnitPrice)).toBe(125);
@@ -172,10 +178,10 @@ describe('Proposal builder (issue #6)', () => {
     const tempForm = new FormData();
     tempForm.set('description', `${TAG} Temp`);
     tempForm.set('clientUnitPrice', '10.00');
-    await addLaborLine(estimateId, jobId, tempForm);
+    await addLaborLine(estimateId, jobId, await versioned(jobId, tempForm));
     proposal = await getProposalForJob(jobId);
     const temp = laborLines(proposal!.lineItems).find((l) => l.description === `${TAG} Temp`)!;
-    await deleteLaborLine(temp.id, jobId);
+    await deleteLaborLine(temp.id, jobId, await versioned(jobId));
 
     proposal = await getProposalForJob(jobId);
     expect(laborLines(proposal!.lineItems)).toHaveLength(1);
@@ -194,7 +200,7 @@ describe('Proposal builder (issue #6)', () => {
     const pctForm = new FormData();
     pctForm.set('discountType', 'percent');
     pctForm.set('discountValue', '10');
-    await setDiscount(jobId, pctForm);
+    await setDiscount(jobId, await versioned(jobId, pctForm));
     proposal = await getProposalForJob(jobId);
     totals = proposalTotals(proposal!.lineItems, proposal!);
     expect(totals.discountCents).toBe(23200);
@@ -204,7 +210,7 @@ describe('Proposal builder (issue #6)', () => {
     const amtForm = new FormData();
     amtForm.set('discountType', 'amount');
     amtForm.set('discountValue', '300');
-    await setDiscount(jobId, amtForm);
+    await setDiscount(jobId, await versioned(jobId, amtForm));
     proposal = await getProposalForJob(jobId);
     totals = proposalTotals(proposal!.lineItems, proposal!);
     expect(totals.discountCents).toBe(30000);

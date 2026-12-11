@@ -9,7 +9,7 @@ import { redirect } from 'next/navigation';
 
 /**
  * Admin-only management of Estimate Templates (CONTEXT.md, ADR 0001): reusable
- * starter line sets, each optionally tied to a Project Type and/or Production
+ * starter line sets, each optionally tied to a Project Category and/or Production
  * Type, used to seed a new Estimate so common job types aren't rebuilt from
  * scratch. A template's lines mirror Estimate material lines — description,
  * model #, Vendor, quantity, wholesale unit cost — and may reference a Catalog
@@ -24,7 +24,7 @@ const LIST_PATH = '/admin/config/estimate-templates';
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') {
+  if (!session?.user?.isActive || session.user.role !== 'admin') {
     throw new Error('Forbidden');
   }
 }

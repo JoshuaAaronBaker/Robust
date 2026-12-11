@@ -45,7 +45,7 @@ beforeAll(async () => {
   vendorId = vendor.id;
 
   const mk = async (status: string, pmIdValue: string | null) => {
-    const [j] = await db.insert(jobs).values({ clientId, categoryId, status: status as never, pmId: pmIdValue }).returning();
+    const [j] = await db.insert(jobs).values({ clientId, categoryId, status: status as never, pmId: pmIdValue, approverId: status === 'pending_approval' ? adminId : null }).returning();
     return j.id;
   };
   jobPendingId = await mk('pending_approval', null);
@@ -80,7 +80,7 @@ describe('Dashboard read-model (issue #22)', () => {
 
     expect(dash.queues.pendingApproval?.some((j) => j.id === jobPendingId)).toBe(true);
     expect(dash.queues.posToApprove?.some((p) => p.id === poId)).toBe(true);
-    expect(dash.queues.depositsToRecord?.some((j) => j.id === jobDepositId)).toBe(true);
+    expect(dash.queues.clientPosToRecord?.some((j) => j.id === jobDepositId)).toBe(true);
     // Admin role isn't assignment-scoped, so no my/team queues.
     expect(dash.queues.myJobs).toBeUndefined();
     expect(dash.queues.teamJobs).toBeUndefined();
@@ -100,7 +100,7 @@ describe('Dashboard read-model (issue #22)', () => {
 
     expect(dash.queues.pendingApproval).toBeUndefined();
     expect(dash.queues.posToApprove).toBeUndefined();
-    expect(dash.queues.depositsToRecord).toBeUndefined();
+    expect(dash.queues.clientPosToRecord).toBeUndefined();
     expect(dash.queues.myJobs?.some((j) => j.id === jobPmId)).toBe(true);
     // The unassigned pending-approval Job is not this PM's.
     expect(dash.queues.myJobs?.some((j) => j.id === jobPendingId)).toBe(false);

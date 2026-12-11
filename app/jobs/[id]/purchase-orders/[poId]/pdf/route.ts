@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth';
+import { requireJobAccess } from '@/lib/access/jobs';
 import { getPurchaseOrderById } from '@/lib/purchase-orders/queries';
 import { renderPurchaseOrderPdf } from '@/lib/purchase-orders/po-pdf';
 import { NextResponse } from 'next/server';
@@ -13,10 +13,10 @@ export const runtime = 'nodejs';
  */
 export async function GET(
   _req: Request,
-  { params }: { params: { id: string; poId: string } },
+  { params: paramsPromise }: { params: Promise<{ id: string; poId: string }> },
 ) {
-  const session = await auth();
-  if (!session?.user || !session.user.isFinance) {
+  const params = await paramsPromise;
+  try { await requireJobAccess(params.id, 'finance'); } catch {
     return new NextResponse('Forbidden', { status: 403 });
   }
 

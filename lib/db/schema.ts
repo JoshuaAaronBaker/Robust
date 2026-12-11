@@ -19,6 +19,9 @@ import { relations } from 'drizzle-orm';
 import {
   boolean,
   integer,
+  jsonb,
+  bigint,
+  uniqueIndex,
   numeric,
   pgEnum,
   pgTable,
@@ -26,6 +29,7 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /* ------------------------------------------------------------------ */
@@ -46,6 +50,7 @@ export const jobStatusEnum = pgEnum('job_status', [
   'pending_approval',
   'approved',
   'awaiting_deposit', // billable only
+  'awaiting_client_po', // client approval received; PO requirement or document pending
   'in_progress',
   'ready_to_invoice',
   'invoiced', // billable only
@@ -55,6 +60,9 @@ export const jobStatusEnum = pgEnum('job_status', [
 ]);
 
 export const lineItemKindEnum = pgEnum('line_item_kind', ['material', 'labor']);
+export const jobWorkflowEnum = pgEnum('job_workflow', ['project', 'service']);
+export const serviceStatusEnum = pgEnum('service_status', ['coverage_pending', 'ready', 'in_progress', 'waiting', 'completed', 'cancelled']);
+export const coverageReasonEnum = pgEnum('coverage_reason', ['maintenance', 'warranty', 'prior_agreement', 'included_ongoing']);
 
 export const proposalStatusEnum = pgEnum('proposal_status', [
   'draft',
@@ -178,7 +186,7 @@ export const clientCategories = pgTable('client_categories', {
   isActive: boolean('is_active').notNull().default(true),
 });
 
-// Two independent type axes on a Job (ADR — Project Type / Production Type).
+// Two independent type axes on a Job (ADR — Project Category / Production Type).
 export const projectTypes = pgTable('project_types', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(), // MATV, PA, Conference Room, Digital Signage
@@ -252,6 +260,22 @@ export const poTemplateLines = pgTable('po_template_lines', {
 
 export const jobs = pgTable('jobs', {
   id: uuid('id').primaryKey().defaultRandom(),
+  workflow: jobWorkflowEnum('workflow').notNull().default('project'),
+  isBillable: boolean('is_billable'), // null only for legacy/import compatibility
+  preparationStatus: text('preparation_status').$type<'admin_intake' | 'assessment' | 'employee_draft' | 'pm_review'>(),
+  isCip: boolean('is_cip').notNull().default(false),
+  serviceStatus: serviceStatusEnum('service_status'),
+  coverageReason: coverageReasonEnum('coverage_reason'),
+  originalProjectId: uuid('original_project_id').references((): AnyPgColumn => jobs.id),
+  responsibleEmployeeId: uuid('responsible_employee_id').references(() => users.id),
+  coverageReviewerId: uuid('coverage_reviewer_id').references(() => users.id),
+  coverageApprovedById: uuid('coverage_approved_by_id').references(() => users.id),
+  coverageApprovedAt: timestamp('coverage_approved_at', { withTimezone: true }),
+  serviceStartedAt: timestamp('service_started_at', { withTimezone: true }),
+  serviceCompletedAt: timestamp('service_completed_at', { withTimezone: true }),
+  serviceLocation: text('service_location'),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+  workCompletedAt: timestamp('work_completed_at', { withTimezone: true }),
   clientId: uuid('client_id')
     .notNull()
     .references(() => clients.id),
@@ -269,6 +293,10 @@ export const jobs = pgTable('jobs', {
   contactEmail: text('contact_email'),
   notes: text('notes'),
   // Assignment-based authority (ADR 0006)
+  createdById: uuid('created_by_id').references(() => users.id),
+  nonBillableReason: text('non_billable_reason'),
+  serviceReference: text('service_reference'),
+  blockerNote: text('blocker_note'),
   vpId: uuid('vp_id').references(() => users.id),
   pmId: uuid('pm_id').references(() => users.id),
   // Stage 9 User-picker: the Approver chosen to review the Estimate (ADR 0006).
@@ -278,13 +306,76 @@ export const jobs = pgTable('jobs', {
   // fixed policy — typically sized to cover materials). Required to be recorded
   // as paid before a PM can be authorized on a billable Job. Null until set.
   depositAmount: numeric('deposit_amount', { precision: 12, scale: 2 }),
+  // Null means the team has not yet confirmed whether this client needs a PO.
+  clientPoRequired: boolean('client_po_required'),
+  clientPoNumber: text('client_po_number'),
+  clientPoDocumentUrl: text('client_po_document_url'),
+  clientPoRecordedAt: timestamp('client_po_recorded_at', { withTimezone: true }),
   // Provisional accounting classification (ADR 0005)
   accountingClass: accountingClassEnum('accounting_class'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const assessmentItems = pgTable('assessment_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  label: text('label').notNull(),
+  position: integer('position').notNull(),
+  completed: boolean('completed').notNull().default(false),
+  notes: text('notes'),
+  updatedById: uuid('updated_by_id').references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 // Team members on a Job (many Users ↔ many Jobs). Drives Employee read access (ADR 0006).
+export const serviceActivity = pgTable('service_activity', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  event: text('event').notNull(),
+  description: text('description').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const serviceLabor = pgTable('service_labor', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  workDate: text('work_date').notNull(),
+  description: text('description').notNull(),
+  hours: numeric('hours', { precision: 8, scale: 2 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const serviceMaterials = pgTable('service_materials', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  workDate: text('work_date').notNull(),
+  description: text('description').notNull(),
+  quantity: numeric('quantity', { precision: 12, scale: 2 }).notNull(),
+  unit: text('unit').notNull(),
+  unitCost: numeric('unit_cost', { precision: 12, scale: 2 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// CIP allowances are dated records, not a balance reset on the job. Work is
+// attributed by workDate, including late entries and audited corrections.
+export const cipAllowances = pgTable('cip_allowances', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  startsOn: text('starts_on').notNull(),
+  endsOn: text('ends_on').notNull(),
+  hours: numeric('hours', { precision: 8, scale: 2 }).notNull(),
+  notifiedLevel: integer('notified_level').notNull().default(0),
+  createdById: uuid('created_by_id').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const jobAssignments = pgTable(
   'job_assignments',
   {
@@ -313,11 +404,30 @@ export const estimates = pgTable('estimates', {
     .unique()
     .references(() => jobs.id, { onDelete: 'cascade' }),
   notes: text('notes'),
+  laborDiscountType: discountTypeEnum('labor_discount_type'),
+  laborDiscountValue: numeric('labor_discount_value', { precision: 12, scale: 2 }),
+  changesRequestedAt: timestamp('changes_requested_at', { withTimezone: true }),
+  taxAmount: numeric('tax_amount', { precision: 12, scale: 2 }).notNull().default('0'),
+  shippingAmount: numeric('shipping_amount', { precision: 12, scale: 2 }).notNull().default('0'),
   approvedById: uuid('approved_by_id').references(() => users.id),
   approvedAt: timestamp('approved_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+// Fixed reviewer slots: Oscar, Ricardo, Tim, Ganim. Admin maps accounts, never order.
+export const approvalRoute = pgTable('approval_route', {
+  position: integer('position').primaryKey(),
+  reviewerId: uuid('reviewer_id').references(() => users.id),
+});
+
+// Reviewer assignments are snapshotted on submission, so config changes cannot rewrite a review.
+export const estimateApprovals = pgTable('estimate_approvals', {
+  estimateId: uuid('estimate_id').notNull().references(() => estimates.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  reviewerId: uuid('reviewer_id').notNull().references(() => users.id),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+}, table => [primaryKey({ columns: [table.estimateId, table.position] })]);
 
 // Client-facing; one per Job; derived from the Estimate. Signed to approve.
 export const proposals = pgTable('proposals', {
@@ -327,6 +437,7 @@ export const proposals = pgTable('proposals', {
     .unique()
     .references(() => jobs.id, { onDelete: 'cascade' }),
   status: proposalStatusEnum('status').notNull().default('draft'),
+  content: jsonb('content').$type<import('@/lib/proposals/content').ProposalContent>(),
   discountType: discountTypeEnum('discount_type'),
   discountValue: numeric('discount_value', { precision: 12, scale: 2 }),
   signedAt: timestamp('signed_at', { withTimezone: true }),
@@ -541,6 +652,7 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   }),
   vp: one(users, { fields: [jobs.vpId], references: [users.id], relationName: 'jobVp' }),
   pm: one(users, { fields: [jobs.pmId], references: [users.id], relationName: 'jobPm' }),
+  responsibleEmployee: one(users, { fields: [jobs.responsibleEmployeeId], references: [users.id], relationName: 'serviceResponsible' }),
   approver: one(users, {
     fields: [jobs.approverId],
     references: [users.id],
@@ -692,3 +804,92 @@ export const stageRecordSelectionsRelations = relations(stageRecordSelections, (
     references: [stageOptions.id],
   }),
 }));
+
+
+// Pilot records are additive: historical invoices, payments, and reviews remain intact.
+export const identityLinks = pgTable('identity_links', {
+  userId: uuid('user_id').notNull().references(() => users.id),
+  tenantId: text('tenant_id').notNull(),
+  objectId: text('object_id').notNull(),
+}, t => [primaryKey({ columns: [t.tenantId, t.objectId] }), uniqueIndex('identity_links_user').on(t.userId)]);
+
+export const jobActivity = pgTable('job_activity', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  event: text('event').notNull(),
+  detail: text('detail').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const reviewRevisions = pgTable('review_revisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  requestedById: uuid('requested_by_id').notNull().references(() => users.id),
+  position: integer('position').notNull(),
+  reason: text('reason').notNull(),
+  baseline: jsonb('baseline').notNull().$type<Record<string, unknown>>(),
+  approvals: jsonb('approvals').notNull().$type<unknown[]>(),
+  resumedAt: timestamp('resumed_at', { withTimezone: true }),
+  restartRequired: boolean('restart_required'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const documents = pgTable('documents', {
+  id: uuid('id').primaryKey(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  filename: text('filename').notNull(),
+  contentType: text('content_type').notNull(),
+  storageKey: text('storage_key').notNull().unique(),
+  sha256: text('sha256').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const proposalSnapshots = pgTable('proposal_snapshots', {
+  jobId: uuid('job_id').primaryKey().references(() => jobs.id, { onDelete: 'cascade' }),
+  documentId: uuid('document_id').notNull().references(() => documents.id),
+  payload: jsonb('payload').notNull().$type<Record<string, unknown>>(),
+  totalCents: bigint('total_cents', { mode: 'number' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const billingInvoices = pgTable('billing_invoices', {
+  id: uuid('id').primaryKey(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  number: text('number').notNull().unique(),
+  kind: text('kind', { enum: ['progress', 'final'] }).notNull(),
+  amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+  documentId: uuid('document_id').notNull().references(() => documents.id),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+  dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  requestKey: uuid('request_key').notNull().unique(),
+  voidedAt: timestamp('voided_at', { withTimezone: true }),
+  voidReason: text('void_reason'),
+});
+
+export const billingPayments = pgTable('billing_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  invoiceId: uuid('invoice_id').notNull().references(() => billingInvoices.id, { onDelete: 'cascade' }),
+  amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+  reference: text('reference').notNull(),
+  receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  requestKey: uuid('request_key').notNull().unique(),
+  reversesId: uuid('reverses_id').unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const outgoingMessages = pgTable('outgoing_messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  documentId: uuid('document_id').notNull().references(() => documents.id),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  recipient: text('recipient').notNull(),
+  subject: text('subject').notNull(),
+  status: text('status', { enum: ['pending', 'accepted', 'failed', 'uncertain'] }).notNull().default('pending'),
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('outgoing_document_recipient').on(t.documentId, t.recipient)]);

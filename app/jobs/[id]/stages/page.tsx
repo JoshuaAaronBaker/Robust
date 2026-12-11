@@ -1,3 +1,8 @@
+import { ActionPanel } from '@/components/action-panel';
+import { requireJobAccess } from '@/lib/access/jobs';
+
+import Link from 'next/link';
+import { redirectServiceTicket } from '@/lib/jobs/project-guard';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { jobAssignments } from '@/lib/db/schema';
@@ -15,9 +20,12 @@ import { completeStage, markStageNotApplicable } from '@/lib/actions/stages';
  * everyone else who can see the Job views it read-only. Past records are
  * immutable, so completed/N-A stages render as history.
  */
-export default async function StagesPage({ params }: { params: { id: string } }) {
+export default async function StagesPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
+  await redirectServiceTicket(params.id);
+  await requireJobAccess(params.id, 'pricing');
   const session = await auth();
-  if (!session?.user) redirect('/login');
+  if (!session?.user?.isActive) redirect('/login');
   const { id: userId, role } = session.user;
 
   const tracker = await getStageTrackerForJob(params.id);
@@ -29,7 +37,7 @@ export default async function StagesPage({ params }: { params: { id: string } })
   // an Employee sees only Jobs they are a Team member on. Others get a 404.
   const isManager = role === 'admin' || role === 'general_manager';
   const isOwningPm = role === 'project_manager' && job.pmId === userId;
-  let canView = isManager || isOwningPm;
+  let canView = isManager || isOwningPm || job.vpId === userId || job.createdById === userId;
   if (!canView) {
     const membership = await db
       .select({ jobId: jobAssignments.jobId })
@@ -45,7 +53,6 @@ export default async function StagesPage({ params }: { params: { id: string } })
 
   const completedCount = tracker.statuses.filter((s) => s.state !== 'pending').length;
   // The phase containing the next pending stage opens by default (else current).
-  const openStageKey = tracker.nextPendingStage?.stageKey ?? tracker.currentStageKey;
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
@@ -64,15 +71,14 @@ export default async function StagesPage({ params }: { params: { id: string } })
           const items = tracker.statuses.filter((s) => s.stage.phase === phase.key);
           const recorded = items.filter((s) => s.state !== 'pending').length;
           // Open the phase that holds the next pending stage (or current work).
-          const open = items.some((s) => s.stage.stageKey === openStageKey);
           return (
-            <details key={phase.key} open={open} className="rounded-lg border bg-card">
-              <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 font-semibold">
+            <ActionPanel key={phase.key} title={<>
                 <span>{phase.name}</span>
                 <span className="text-xs font-normal text-muted-foreground">
                   {recorded}/{items.length} recorded
                 </span>
-              </summary>
+              </>}>
+
               <ol className="space-y-3 px-4 pb-4">
                 {items.map((status) => (
                   <StageRow
@@ -84,7 +90,7 @@ export default async function StagesPage({ params }: { params: { id: string } })
                   />
                 ))}
               </ol>
-            </details>
+            </ActionPanel>
           );
         })}
       </div>
@@ -142,7 +148,16 @@ function StageRow({
       )}
 
       {/* Action forms for a pending stage (actors only) */}
-      {status.state === 'pending' && canAct && (
+      {status.state === 'pending' && stage.stageKey === 'select_pm' && (
+        <p className="mt-3 text-sm text-muted-foreground">The responsible VP selects the PM on the <Link href={`/jobs/${jobId}#pm-selection`} className="text-primary underline">Job overview</Link>.</p>
+      )}
+      {status.state === 'pending' && canAct && ['management_review_approval', 'convert_estimate_to_proposal', 'combine_estimate_with_proposal'].includes(stage.stageKey) && (
+        <Link href={`/jobs/${jobId}/review`} className="text-sm text-primary underline">Open the four-step review</Link>
+      )}
+      {status.state === 'pending' && canAct && stage.stageKey === 'authorizing_project_manager' && (
+        <Link href={`/jobs/${jobId}/client-po`} className="text-sm text-primary underline">Check Client PO and authorize work</Link>
+      )}
+      {status.state === 'pending' && canAct && !['select_pm', 'authorizing_project_manager', 'management_review_approval', 'convert_estimate_to_proposal', 'combine_estimate_with_proposal'].includes(stage.stageKey) && (
         <div className="mt-3 grid gap-3">
           <form action={completeStage.bind(null, jobId, stage.stageKey)} className="grid gap-2">
             {options.length > 0 && (

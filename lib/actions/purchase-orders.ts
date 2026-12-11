@@ -1,9 +1,11 @@
 'use server';
+import { requireProjectJob } from '@/lib/jobs/project-guard';
 
 import { db } from '@/lib/db';
 import {
-  emailMessages,
+  documents,
   estimates,
+  jobs,
   lineItems,
   poTemplateLines,
   poTemplates,
@@ -13,16 +15,18 @@ import {
   vendors,
 } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireActiveUser } from '@/lib/access/jobs';
+import { requirePurchasing } from '@/lib/purchase-orders/eligibility';
 import { revalidatePath } from 'next/cache';
-import { getMailer } from '@/lib/email/mailer';
+import { deliverDocument } from '@/lib/email/delivery';
+import { storeDocument } from '@/lib/storage/documents';
 import { getPurchaseOrderById } from '@/lib/purchase-orders/queries';
 import { parsePoLinesCsv } from '@/lib/purchase-orders/queries';
 import { renderPurchaseOrderPdf } from '@/lib/purchase-orders/po-pdf';
 
 /**
  * The Purchase Order module (ADR 0001/0004) — the native replacement for RAVE.
- * After the Estimate is approved, a User with the **Finance capability** (ADR
+ * After management review and client acceptance, a User with the **Finance capability** (ADR
  * 0006) generates POs by splitting the Estimate's material lines **by Vendor**:
  * one PO per Vendor. Each PO line keeps a `sourceLineItemId` back-reference to
  * the Estimate line it came from, so ordered-vs-quoted can be reconciled later.
@@ -45,9 +49,8 @@ const GENERATE_POS_STAGE = 'generate_purchase_orders';
  * independent of Role. A User without it cannot manage POs.
  */
 async function requireFinance() {
-  const session = await auth();
-  const user = session?.user;
-  if (!user || !user.isFinance) throw new Error('Forbidden');
+  const user = await requireActiveUser();
+  if (!user.isFinance) throw new Error('Forbidden');
   return user;
 }
 
@@ -79,8 +82,9 @@ function path(jobId: string) {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Load a PO and assert it belongs to the Job and is still editable (pending). */
-async function requirePendingPo(poId: string, jobId: string) {
-  const po = await db.query.purchaseOrders.findFirst({
+async function requirePendingPo(poId: string, jobId: string, tx: Tx) {
+  await requirePurchasing(jobId, tx);
+  const po = await tx.query.purchaseOrders.findFirst({
     where: and(eq(purchaseOrders.id, poId), eq(purchaseOrders.jobId, jobId)),
     columns: { id: true, status: true },
   });
@@ -104,9 +108,12 @@ async function requirePendingPo(poId: string, jobId: string) {
  * skipped. Date-stamps stage 19.
  */
 export async function generatePurchaseOrders(jobId: string) {
+  await requireProjectJob(jobId);
   const user = await requireFinance();
 
   await db.transaction(async (tx) => {
+    await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+    await requirePurchasing(jobId, tx);
     const estimate = await tx.query.estimates.findFirst({
       where: eq(estimates.jobId, jobId),
       with: {
@@ -182,13 +189,16 @@ async function stampStage(tx: Tx, stageKey: string, jobId: string, userId: strin
 /* ------------------------------------------------------------------ */
 
 export async function addPoLine(poId: string, jobId: string, formData: FormData) {
+  await requireProjectJob(jobId);
   await requireFinance();
-  await requirePendingPo(poId, jobId);
+  await db.transaction(async tx => {
+  await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+  await requirePendingPo(poId, jobId, tx);
 
   const description = field(formData, 'description');
   if (!description) throw new Error('Line description is required');
 
-  await db.insert(purchaseOrderLines).values({
+  await tx.insert(purchaseOrderLines).values({
     purchaseOrderId: poId,
     description,
     modelNumber: field(formData, 'modelNumber'),
@@ -196,18 +206,22 @@ export async function addPoLine(poId: string, jobId: string, formData: FormData)
     wholesaleUnitCost: money(formData, 'wholesaleUnitCost'),
   });
 
-  await touch(poId);
+  await touch(poId, tx);
+  });
   revalidatePath(path(jobId));
 }
 
 export async function updatePoLine(lineId: string, poId: string, jobId: string, formData: FormData) {
+  await requireProjectJob(jobId);
   await requireFinance();
-  await requirePendingPo(poId, jobId);
+  await db.transaction(async tx => {
+  await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+  await requirePendingPo(poId, jobId, tx);
 
   const description = field(formData, 'description');
   if (!description) throw new Error('Line description is required');
 
-  await db
+  await tx
     .update(purchaseOrderLines)
     .set({
       description,
@@ -217,25 +231,30 @@ export async function updatePoLine(lineId: string, poId: string, jobId: string, 
     })
     .where(and(eq(purchaseOrderLines.id, lineId), eq(purchaseOrderLines.purchaseOrderId, poId)));
 
-  await touch(poId);
+  await touch(poId, tx);
+  });
   revalidatePath(path(jobId));
 }
 
 export async function deletePoLine(lineId: string, poId: string, jobId: string) {
+  await requireProjectJob(jobId);
   await requireFinance();
-  await requirePendingPo(poId, jobId);
+  await db.transaction(async tx => {
+  await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+  await requirePendingPo(poId, jobId, tx);
 
-  await db
+  await tx
     .delete(purchaseOrderLines)
     .where(and(eq(purchaseOrderLines.id, lineId), eq(purchaseOrderLines.purchaseOrderId, poId)));
 
-  await touch(poId);
+  await touch(poId, tx);
+  });
   revalidatePath(path(jobId));
 }
 
 /** Bump the PO's updatedAt after a line change. */
-async function touch(poId: string) {
-  await db
+async function touch(poId: string, tx: Tx) {
+  await tx
     .update(purchaseOrders)
     .set({ updatedAt: new Date() })
     .where(eq(purchaseOrders.id, poId));
@@ -247,10 +266,14 @@ async function touch(poId: string) {
 
 /** Delete a pending PO entirely. Approved/cancelled POs must be cancelled instead. */
 export async function deletePurchaseOrder(poId: string, jobId: string) {
+  await requireProjectJob(jobId);
   await requireFinance();
-  await requirePendingPo(poId, jobId);
+  await db.transaction(async tx => {
+  await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+  await requirePendingPo(poId, jobId, tx);
 
-  await db.delete(purchaseOrders).where(eq(purchaseOrders.id, poId)); // cascades lines
+  await tx.delete(purchaseOrders).where(eq(purchaseOrders.id, poId)); // cascades lines
+  });
   revalidatePath(path(jobId));
 }
 
@@ -259,9 +282,12 @@ export async function deletePurchaseOrder(poId: string, jobId: string) {
  * locks the PO from further line editing. Only a pending PO can be approved.
  */
 export async function approvePurchaseOrder(poId: string, jobId: string) {
+  await requireProjectJob(jobId);
   const user = await requireFinance();
 
   await db.transaction(async (tx) => {
+    await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+    await requirePurchasing(jobId, tx);
     const po = await tx.query.purchaseOrders.findFirst({
       where: and(eq(purchaseOrders.id, poId), eq(purchaseOrders.jobId, jobId)),
       columns: { id: true, status: true },
@@ -282,20 +308,24 @@ export async function approvePurchaseOrder(poId: string, jobId: string) {
 
 /** Cancel a PO (Finance, ADR 0004). A pending or approved PO can be cancelled. */
 export async function cancelPurchaseOrder(poId: string, jobId: string) {
+  await requireProjectJob(jobId);
   await requireFinance();
 
-  const po = await db.query.purchaseOrders.findFirst({
+  await db.transaction(async tx => {
+  await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+  const po = await tx.query.purchaseOrders.findFirst({
     where: and(eq(purchaseOrders.id, poId), eq(purchaseOrders.jobId, jobId)),
     columns: { id: true, status: true },
   });
   if (!po) throw new Error('Purchase Order not found');
   if (po.status === 'cancelled') throw new Error('This Purchase Order is already cancelled');
 
-  await db
+  await tx
     .update(purchaseOrders)
     .set({ status: 'cancelled', updatedAt: new Date() })
     .where(eq(purchaseOrders.id, poId));
 
+  });
   revalidatePath(path(jobId));
 }
 
@@ -309,6 +339,7 @@ export async function cancelPurchaseOrder(poId: string, jobId: string) {
  * since a PO is vendor-bound. Template lines have no source Estimate line.
  */
 export async function createPoFromTemplate(jobId: string, formData: FormData) {
+  await requireProjectJob(jobId);
   await requireFinance();
 
   const templateId = field(formData, 'templateId');
@@ -317,6 +348,8 @@ export async function createPoFromTemplate(jobId: string, formData: FormData) {
   if (!vendorId) throw new Error('Choose a Vendor for the Purchase Order');
 
   await db.transaction(async (tx) => {
+    await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+    await requirePurchasing(jobId, tx);
     const vendor = await tx.query.vendors.findFirst({
       where: eq(vendors.id, vendorId),
       columns: { id: true },
@@ -355,12 +388,14 @@ export async function createPoFromTemplate(jobId: string, formData: FormData) {
  * Vendor is stamped onto each template line so the saved set keeps its sourcing.
  */
 export async function savePoAsTemplate(poId: string, jobId: string, formData: FormData) {
+  await requireProjectJob(jobId);
   await requireFinance();
 
   const name = field(formData, 'name');
   if (!name) throw new Error('Give the template a name');
 
   await db.transaction(async (tx) => {
+    await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
     const po = await tx.query.purchaseOrders.findFirst({
       where: and(eq(purchaseOrders.id, poId), eq(purchaseOrders.jobId, jobId)),
       with: { lines: true },
@@ -390,8 +425,11 @@ export async function savePoAsTemplate(poId: string, jobId: string, formData: Fo
 /* ------------------------------------------------------------------ */
 
 export async function importPoLinesCsv(poId: string, jobId: string, formData: FormData) {
+  await requireProjectJob(jobId);
   await requireFinance();
-  await requirePendingPo(poId, jobId);
+  await db.transaction(async tx => {
+  await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId)).for('update');
+  await requirePendingPo(poId, jobId, tx);
 
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) {
@@ -401,7 +439,7 @@ export async function importPoLinesCsv(poId: string, jobId: string, formData: Fo
   const text = await file.text();
   const parsed = parsePoLinesCsv(text);
 
-  await db.insert(purchaseOrderLines).values(
+  await tx.insert(purchaseOrderLines).values(
     parsed.map((line) => ({
       purchaseOrderId: poId,
       description: line.description,
@@ -411,7 +449,8 @@ export async function importPoLinesCsv(poId: string, jobId: string, formData: Fo
     })),
   );
 
-  await touch(poId);
+  await touch(poId, tx);
+  });
   revalidatePath(path(jobId));
 }
 
@@ -426,30 +465,20 @@ export async function importPoLinesCsv(poId: string, jobId: string, formData: Fo
  * PO is forwarded — a pending PO isn't finalized yet.
  */
 export async function forwardPurchaseOrder(poId: string, jobId: string, formData: FormData) {
-  await requireFinance();
-
-  const po = await getPurchaseOrderById(poId);
-  if (!po || po.job.id !== jobId) throw new Error('Purchase Order not found');
-  if (po.status !== 'approved') {
-    throw new Error('Approve the Purchase Order before forwarding it');
-  }
-
-  const to = field(formData, 'to') ?? po.vendor.email?.trim() ?? null;
-  if (!to) throw new Error('Enter a recipient email address');
-
-  const pdf = await renderPurchaseOrderPdf(po);
-  const subject = `Purchase Order — ${po.vendor.name}`;
-
-  await getMailer().send({
-    to,
-    subject,
-    text:
-      `Please find attached Purchase Order for ${po.vendor.name}.\n\n` +
-      `Job: ${po.job.client?.name ?? po.job.id}\n\nThank you,\nRobust`,
-    attachments: [{ filename: 'purchase-order.pdf', content: pdf, contentType: 'application/pdf' }],
+  await requireProjectJob(jobId);
+  const user = await requireFinance();
+  const { doc, recipient, subject } = await db.transaction(async tx => {
+    await tx.select().from(jobs).where(eq(jobs.id, jobId)).for('update');
+    await requirePurchasing(jobId, tx);
+    const po = await getPurchaseOrderById(poId);
+    if (!po || po.job.id !== jobId || po.status !== 'approved') throw new Error('Approve this job’s Purchase Order before sending');
+    const recipient = field(formData, 'to') ?? po.vendor.email?.trim();
+    if (!recipient) throw new Error('Enter a recipient email');
+    const kind = 'purchase-order:' + poId;
+    const old = await tx.query.documents.findFirst({ where: and(eq(documents.jobId, jobId), eq(documents.kind, kind)) });
+    const doc = old ?? await storeDocument(jobId, kind, 'purchase-order.pdf', 'application/pdf', await renderPurchaseOrderPdf(po), tx);
+    return { doc, recipient, subject: `Purchase Order — ${po.vendor.name}` };
   });
-
-  await db.insert(emailMessages).values({ toAddress: to, subject, jobId });
-
+  await deliverDocument(jobId, doc.id, user.id, recipient, subject);
   revalidatePath(path(jobId));
 }

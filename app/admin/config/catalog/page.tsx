@@ -1,107 +1,24 @@
+import { ChoiceField } from '@/components/choice-field';
+import { WorksheetDialog } from '@/components/worksheet-dialog';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { catalogItems, vendors } from '@/lib/db/schema';
 import { asc } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import {
-  createCatalogItem,
-  updateCatalogItem,
-  setCatalogItemActive,
-} from '@/lib/actions/catalog';
+import { createCatalogItem, updateCatalogItem, setCatalogItemActive } from '@/lib/actions/catalog';
 
 export default async function CatalogPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
-
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
   const [items, vendorList] = await Promise.all([
     db.select().from(catalogItems).orderBy(asc(catalogItems.description)),
     db.select().from(vendors).orderBy(asc(vendors.name)),
   ]);
-
-  const vendorOptions = (
-    <>
-      <option value="">— No default vendor —</option>
-      {vendorList.map((v) => (
-        <option key={v.id} value={v.id}>
-          {v.name}
-        </option>
-      ))}
-    </>
-  );
-
-  return (
-    <main className="mx-auto max-w-5xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">Catalog</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        The maintained list of materials Robust installs. Estimate material lines are picked
-        from here, auto-filling description, model #, cost, and Vendor.
-      </p>
-
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b text-left">
-            <th className="py-2 pr-3">Description</th>
-            <th className="py-2 pr-3">Model #</th>
-            <th className="py-2 pr-3">Default cost</th>
-            <th className="py-2 pr-3">Default vendor</th>
-            <th className="py-2 pr-3">Status</th>
-            <th className="py-2">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id} className="border-b align-middle">
-              <td colSpan={6} className="py-2">
-                <div className="flex items-center gap-3">
-                  <form
-                    action={updateCatalogItem.bind(null, item.id)}
-                    className="grid flex-1 grid-cols-[2fr_1fr_1fr_1.5fr_auto] items-center gap-2"
-                  >
-                    <input name="description" defaultValue={item.description} required className="rounded border px-2 py-1" />
-                    <input name="modelNumber" defaultValue={item.modelNumber ?? ''} placeholder="Model #" className="rounded border px-2 py-1" />
-                    <input
-                      name="defaultWholesaleCost"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      defaultValue={item.defaultWholesaleCost ?? ''}
-                      placeholder="0.00"
-                      className="rounded border px-2 py-1"
-                    />
-                    <select name="defaultVendorId" className="rounded border px-2 py-1" defaultValue={item.defaultVendorId ?? ''}>
-                      {vendorOptions}
-                    </select>
-                    <button type="submit" className="text-brand hover:underline">
-                      Save
-                    </button>
-                  </form>
-                  <span className={`w-16 text-right ${item.isActive ? 'text-green-600' : 'text-muted-foreground'}`}>
-                    {item.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                  <form action={setCatalogItemActive.bind(null, item.id, !item.isActive)}>
-                    <button type="submit" className="text-muted-foreground hover:underline">
-                      {item.isActive ? 'Deactivate' : 'Reactivate'}
-                    </button>
-                  </form>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <h2 className="mb-4 mt-10 text-xl font-semibold">Add catalog item</h2>
-      <form action={createCatalogItem} className="grid max-w-3xl grid-cols-[2fr_1fr_1fr_1.5fr_auto] items-center gap-2">
-        <input name="description" required placeholder="Description" className="rounded border px-3 py-2 text-sm" />
-        <input name="modelNumber" placeholder="Model #" className="rounded border px-3 py-2 text-sm" />
-        <input name="defaultWholesaleCost" type="number" step="0.01" min="0" placeholder="0.00" className="rounded border px-3 py-2 text-sm" />
-        <select name="defaultVendorId" className="rounded border px-3 py-2 text-sm" defaultValue="">
-          {vendorOptions}
-        </select>
-        <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
-          Add
-        </button>
-      </form>
-    </main>
-  );
+  function fields(item?: typeof catalogItems.$inferSelect) {
+    return <><label className="workspace-label">Description<input name="description" required defaultValue={item?.description ?? ''} className="workspace-input" /></label><label className="workspace-label">Model number<input name="modelNumber" defaultValue={item?.modelNumber ?? ''} className="workspace-input" /></label><label className="workspace-label">Default unit cost ($)<input name="defaultWholesaleCost" type="number" min="0" step="0.01" defaultValue={item?.defaultWholesaleCost ?? ''} className="workspace-input" /></label><div className="workspace-label">Default vendor<ChoiceField label="Default vendor" name="defaultVendorId" defaultValue={item?.defaultVendorId ?? ''}><option value="">No default vendor</option>{vendorList.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</ChoiceField></div></>;
+  }
+  return <main className="mx-auto max-w-5xl p-4 sm:p-8">
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold">Equipment catalog</h1><p className="mt-2 text-sm text-muted-foreground">Reusable equipment and default costs for worksheets.</p></div><WorksheetDialog key={items.length} title="Add catalog item" trigger="+ Add item" action={createCatalogItem}>{fields()}</WorksheetDialog></header>
+    <div className="workspace-card overflow-x-auto"><table className="worksheet-table"><thead><tr><th>Equipment</th><th>Default cost</th><th>Vendor</th><th>Status</th><th>Manage</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td className="min-w-[180px]"><p className="font-medium">{item.description}</p><p className="mt-1 text-xs text-muted-foreground">{item.modelNumber || 'No model number'}</p></td><td className="whitespace-nowrap">{item.defaultWholesaleCost === null ? 'Not set' : `$${Number(item.defaultWholesaleCost).toFixed(2)}`}</td><td>{vendorList.find(vendor => vendor.id === item.defaultVendorId)?.name || 'Not set'}</td><td><span className={item.isActive ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground'}>{item.isActive ? 'Active' : 'Inactive'}</span></td><td><WorksheetDialog key={JSON.stringify(item)} title="Edit catalog item" trigger="Edit" action={updateCatalogItem.bind(null, item.id)} secondary={<form action={setCatalogItemActive.bind(null, item.id, !item.isActive)}><button className="text-sm text-primary">{item.isActive ? 'Deactivate item' : 'Reactivate item'}</button></form>}>{fields(item)}</WorksheetDialog></td></tr>)}</tbody></table>{!items.length && <p className="p-8 text-center text-sm text-muted-foreground">No equipment yet. Add your first catalog item.</p>}</div>
+  </main>;
 }

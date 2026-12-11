@@ -22,6 +22,62 @@
       "when": 1781213706360,
       "tag": "0002_absurd_cassandra_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791408003284,
+      "tag": "0003_job-workflow-updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791498850084,
+      "tag": "0004_sequential-approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793340212385,
+      "tag": "0005_service-tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793385333076,
+      "tag": "0006_labor-discount",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796669172765,
+      "tag": "0007_azure-pilot",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796856158746,
+      "tag": "0008_cip-allowances",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796857572489,
+      "tag": "0009_employee-preparation",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797011847605,
+      "tag": "0010_combined-proposal",
+      "breakpoints": true
     }
   ]
 }

@@ -1,15 +1,18 @@
 'use server';
+import { assertProject } from '@/lib/jobs/project-guard';
 
 import { db } from '@/lib/db';
 import {
   catalogItems,
   estimateTemplateLines,
   estimates,
+  proposals,
   jobs,
   lineItems,
 } from '@/lib/db/schema';
 import { eq, max } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { withEditableEstimate, type ApprovalTx } from '@/lib/approvals/guards';
+import { requireJobAccess } from '@/lib/access/jobs';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -24,13 +27,8 @@ import { revalidatePath } from 'next/cache';
  * stored — they're summed from the lines at read time.
  */
 
-async function requireEstimator() {
-  const session = await auth();
-  const role = session?.user?.role;
-  if (!session?.user || (role !== 'admin' && role !== 'project_manager')) {
-    throw new Error('Forbidden');
-  }
-  return session.user;
+async function requireEstimator(jobId: string) {
+  return (await requireJobAccess(jobId, 'edit')).user;
 }
 
 function field(formData: FormData, key: string): string | null {
@@ -59,8 +57,8 @@ function path(jobId: string) {
 }
 
 /** Next free position within an Estimate, so new lines append in order. */
-async function nextPosition(estimateId: string): Promise<number> {
-  const [{ value } = { value: null }] = await db
+async function nextPosition(estimateId: string, tx: ApprovalTx): Promise<number> {
+  const [{ value } = { value: null }] = await tx
     .select({ value: max(lineItems.position) })
     .from(lineItems)
     .where(eq(lineItems.estimateId, estimateId));
@@ -72,15 +70,23 @@ async function nextPosition(estimateId: string): Promise<number> {
 /* ------------------------------------------------------------------ */
 
 export async function createEstimate(jobId: string, formData: FormData) {
-  await requireEstimator();
+  await requireEstimator(jobId);
 
   await db.transaction(async (tx) => {
+    const [job] = await tx.select().from(jobs).where(eq(jobs.id, jobId)).for('update');
+    if (!job) throw new Error('Job not found');
+    assertProject(job);
+    if (job.preparationStatus) throw new Error('The worksheet is created during Admin assignment');
+    if (!['intake','estimating'].includes(job.status)) throw new Error('This job is not open for worksheet creation');
+    if (job.vpId && !job.pmId) throw new Error('The responsible VP must select a PM before worksheet preparation');
+
     // The unique constraint on estimates.jobId is the real guard; this read
     // just turns a violation into a clean message.
     const existing = await tx.query.estimates.findFirst({ where: eq(estimates.jobId, jobId) });
     if (existing) throw new Error('This Job already has an Estimate');
 
     const [estimate] = await tx.insert(estimates).values({ jobId }).returning();
+    await tx.insert(proposals).values({ jobId }).onConflictDoNothing();
 
     const templateId = field(formData, 'templateId');
     if (templateId) {
@@ -123,16 +129,17 @@ export async function createEstimate(jobId: string, formData: FormData) {
  * `catalogItemId` link so it isn't offered back to the Catalog.
  */
 export async function addEstimateLine(estimateId: string, jobId: string, formData: FormData) {
-  await requireEstimator();
+  await requireEstimator(jobId);
+  await withEditableEstimate(jobId, { estimateId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
 
-  const position = await nextPosition(estimateId);
+  const position = await nextPosition(estimateId, tx);
   const catalogItemId = field(formData, 'catalogItemId');
 
   if (catalogItemId) {
-    const [item] = await db.select().from(catalogItems).where(eq(catalogItems.id, catalogItemId)).limit(1);
+    const [item] = await tx.select().from(catalogItems).where(eq(catalogItems.id, catalogItemId)).limit(1);
     if (!item) throw new Error('Catalog item not found');
 
-    await db.insert(lineItems).values({
+    await tx.insert(lineItems).values({
       estimateId,
       kind: 'material',
       catalogItemId: item.id,
@@ -147,7 +154,7 @@ export async function addEstimateLine(estimateId: string, jobId: string, formDat
     const description = field(formData, 'description');
     if (!description) throw new Error('Pick a Catalog item or enter a description');
 
-    await db.insert(lineItems).values({
+    await tx.insert(lineItems).values({
       estimateId,
       kind: 'material',
       description,
@@ -159,15 +166,17 @@ export async function addEstimateLine(estimateId: string, jobId: string, formDat
     });
   }
 
-  revalidatePath(path(jobId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
 export async function updateEstimateLine(lineId: string, jobId: string, formData: FormData) {
-  await requireEstimator();
+  await requireEstimator(jobId);
+  await withEditableEstimate(jobId, { lineId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
   const description = field(formData, 'description');
   if (!description) throw new Error('Description is required');
 
-  await db
+  await tx
     .update(lineItems)
     .set({
       description,
@@ -175,16 +184,20 @@ export async function updateEstimateLine(lineId: string, jobId: string, formData
       vendorId: field(formData, 'vendorId'),
       wholesaleUnitCost: money(formData, 'wholesaleUnitCost'),
       quantity: quantity(formData),
+      clientUnitPrice: money(formData, 'clientUnitPrice'),
     })
     .where(eq(lineItems.id, lineId));
 
-  revalidatePath(path(jobId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
-export async function deleteEstimateLine(lineId: string, jobId: string) {
-  await requireEstimator();
-  await db.delete(lineItems).where(eq(lineItems.id, lineId));
-  revalidatePath(path(jobId));
+export async function deleteEstimateLine(lineId: string, jobId: string, formData: FormData) {
+  await requireEstimator(jobId);
+  await withEditableEstimate(jobId, { lineId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
+  await tx.delete(lineItems).where(eq(lineItems.id, lineId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
 /**
@@ -192,10 +205,10 @@ export async function deleteEstimateLine(lineId: string, jobId: string) {
  * item from the line's fields and link the line to it. A line already tied to a
  * Catalog item is left untouched.
  */
-export async function saveLineToCatalog(lineId: string, jobId: string) {
-  await requireEstimator();
+export async function saveLineToCatalog(lineId: string, jobId: string, formData: FormData) {
+  await requireEstimator(jobId);
 
-  await db.transaction(async (tx) => {
+  await withEditableEstimate(jobId, { lineId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async (tx) => {
     const [line] = await tx.select().from(lineItems).where(eq(lineItems.id, lineId)).limit(1);
     if (!line) throw new Error('Line not found');
     if (line.catalogItemId) return; // already on the Catalog

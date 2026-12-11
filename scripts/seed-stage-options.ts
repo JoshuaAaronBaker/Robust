@@ -3,7 +3,7 @@ config({ path: '.env.local' });
 
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { stageOptions } from '../lib/db/schema';
 import { CLIENT_RESPONSE_OPTIONS, RECORD_CLIENT_RESPONSE_STAGE } from '../lib/workflow/client-response';
 

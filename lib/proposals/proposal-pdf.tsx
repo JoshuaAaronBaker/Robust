@@ -1,3 +1,5 @@
+import { proposalSections } from '@/lib/proposals/content';
+import { PdfBrand } from '@/lib/pdf/brand';
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import {
   laborLines,
@@ -10,7 +12,7 @@ import { formatUsd } from '@/lib/money';
 
 /**
  * The branded Proposal PDF (ADR 0009). The PDF is a rendering of stored data —
- * the line items, client prices, labor, and discount as entered — not a
+ * the reviewed scope, terms, line items, client prices, labor, and discounts — not a
  * separate authoring step. Totals are derived here exactly as on screen, so
  * editing a line and regenerating produces an updated PDF.
  */
@@ -19,15 +21,11 @@ import { formatUsd } from '@/lib/money';
 // the single place to adjust the letterhead until it becomes admin-configurable.
 const BRAND = {
   company: 'RAVE',
-  tagline: 'Robust Audio Visual Engineering',
 } as const;
 
 const styles = StyleSheet.create({
   page: { paddingVertical: 40, paddingHorizontal: 44, fontSize: 10, color: '#1f2937', fontFamily: 'Helvetica' },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
-  logoBox: { backgroundColor: '#F15A29', borderRadius: 3, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
-  logoWord: { color: '#ffffff', fontSize: 22, fontFamily: 'Helvetica-BoldOblique', letterSpacing: 1 },
-  tagline: { fontSize: 8, color: '#1f2937', marginTop: 3, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', letterSpacing: 1 },
   docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold', textAlign: 'right' },
   docMeta: { fontSize: 9, color: '#6b7280', textAlign: 'right', marginTop: 2 },
   clientBlock: { marginBottom: 18 },
@@ -56,7 +54,9 @@ const styles = StyleSheet.create({
   grandLabel: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
   grandValue: { fontFamily: 'Helvetica-Bold', fontSize: 12 },
   empty: { color: '#9ca3af', fontStyle: 'italic', paddingVertical: 5 },
-  signSection: { marginTop: 44 },
+  signSection: { marginTop: 30 },
+  narrative: { fontSize: 10, lineHeight: 1.5, marginBottom: 5 },
+  company: { fontSize: 8, color: '#4b5563', marginTop: 5 },
   signHeading: { fontSize: 8, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 },
   signRow: { flexDirection: 'row' },
   signWide: { flex: 2, marginRight: 28 },
@@ -66,8 +66,8 @@ const styles = StyleSheet.create({
   footer: { position: 'absolute', bottom: 28, left: 44, right: 44, fontSize: 8, color: '#9ca3af', textAlign: 'center' },
 });
 
-function discountLabel(type: 'percent' | 'amount', value: string): string {
-  return type === 'percent' ? `Discount (${Number(value)}%)` : 'Discount';
+function discountLabel(scope: 'Labor' | 'Project', type: 'percent' | 'amount', value: string): string {
+  return type === 'percent' ? `${scope} discount (${Number(value)}%)` : `${scope} discount`;
 }
 
 export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) {
@@ -75,34 +75,47 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
   const labor = laborLines(proposal.lineItems);
   const totals = proposalTotals(proposal.lineItems, proposal);
   const job = proposal.job;
+  const sections = proposalSections(proposal.content);
+  const title = proposal.content?.title?.trim();
   const issued = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <Document title={`Proposal — ${job.client?.name ?? 'Job'}`} author={BRAND.company}>
+      {sections.length > 0 && <Page size="LETTER" style={styles.page}>
+        <View style={styles.brandRow}>
+          <View><PdfBrand /><Text style={styles.company}>Robust Audio-Visual Engineering</Text><Text style={styles.company}>11327 Main Street, Suite 400 · P.O. Box 1115</Text><Text style={styles.company}>Loma Linda, CA 92354 · www.robustav.com</Text><Text style={styles.company}>CA Contractor License: 1122455</Text></View>
+          <View><Text style={styles.docTitle}>PROPOSAL</Text><Text style={styles.docMeta}>{issued}</Text></View>
+        </View>
+        <View style={styles.clientBlock} wrap={false}>
+          <Text style={styles.clientName}>{title || 'Project scope and terms'}</Text>
+          <Text style={styles.company}>Prepared for {job.client?.name ?? '—'}</Text>
+        </View>
+        {sections.map(section => <View key={section.key} wrap={section.text.length > 1200 || section.text.split('\n').length > 12} minPresenceAhead={80}>
+          <Text style={styles.sectionTitle} minPresenceAhead={35}>{section.label}</Text>
+          <Text style={styles.narrative} orphans={3} widows={3}>{section.text}</Text>
+        </View>)}
+        <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) => `${BRAND.company} · Proposal · Page ${pageNumber} of ${totalPages}`} />
+      </Page>}
       <Page size="LETTER" style={styles.page}>
         <View style={styles.brandRow}>
+          <PdfBrand />
           <View>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoWord}>{BRAND.company}</Text>
-            </View>
-            <Text style={styles.tagline}>{BRAND.tagline}</Text>
-          </View>
-          <View>
-            <Text style={styles.docTitle}>PROPOSAL</Text>
+            <Text style={styles.docTitle}>{sections.length ? 'PRICING & ACCEPTANCE' : 'PROPOSAL'}</Text>
             <Text style={styles.docMeta}>{issued}</Text>
           </View>
         </View>
 
         <View style={styles.clientBlock}>
           <Text style={styles.label}>Prepared for</Text>
+          {title && <Text style={styles.clientName}>{title}</Text>}
           <Text style={styles.clientName}>{job.client?.name ?? '—'}</Text>
           <Text style={styles.docMeta}>
-            {[job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ') || 'No type set'}
+            {[job.projectType?.name, job.productionType?.name].filter(Boolean).join(' · ')}
           </Text>
         </View>
 
         {/* Materials */}
-        <Text style={styles.sectionTitle}>Materials</Text>
+        <Text style={styles.sectionTitle} minPresenceAhead={55}>Materials</Text>
         <View style={styles.headRow}>
           <Text style={[styles.cDesc, styles.head]}>Description</Text>
           <Text style={[styles.cModel, styles.head]}>Model #</Text>
@@ -127,7 +140,7 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
         {/* Labor */}
         {labor.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Labor</Text>
+            <Text style={styles.sectionTitle} minPresenceAhead={55}>Labor</Text>
             <View style={styles.headRow}>
               <Text style={[styles.cDesc, styles.head]}>Description</Text>
               <Text style={[styles.cNum, styles.head]}>Hours</Text>
@@ -146,7 +159,7 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
         )}
 
         {/* Totals */}
-        <View style={styles.totals}>
+        <View style={styles.totals} wrap={false}>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Materials</Text>
             <Text>{formatUsd(totals.materialsCents)}</Text>
@@ -155,22 +168,32 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
             <Text style={styles.totalLabel}>Labor</Text>
             <Text>{formatUsd(totals.laborCents)}</Text>
           </View>
-          {proposal.discountType && totals.discountCents > 0 && (
+          {proposal.laborDiscountType && (
             <View style={styles.totalRow}>
-              <Text style={[styles.totalLabel, styles.discount]}>
-                {discountLabel(proposal.discountType, proposal.discountValue ?? '0')}
-              </Text>
-              <Text style={styles.discount}>−{formatUsd(totals.discountCents)}</Text>
+              <Text style={[styles.totalLabel, styles.discount]}>{discountLabel('Labor', proposal.laborDiscountType, proposal.laborDiscountValue ?? '0')}</Text>
+              <Text style={styles.discount}>-{formatUsd(totals.laborDiscountCents)}</Text>
             </View>
           )}
+          {proposal.discountType && (
+            <View style={styles.totalRow}>
+              <Text style={[styles.totalLabel, styles.discount]}>
+                {discountLabel('Project', proposal.discountType, proposal.discountValue ?? '0')}
+              </Text>
+              <Text style={styles.discount}>-{formatUsd(totals.discountCents)}</Text>
+            </View>
+          )}
+          <View style={styles.totalRow}><Text style={styles.totalLabel}>Tax</Text><Text>{formatUsd(Math.round(Number(proposal.taxAmount) * 100))}</Text></View>
+          <View style={styles.totalRow}><Text style={styles.totalLabel}>Shipping</Text><Text>{formatUsd(Math.round(Number(proposal.shippingAmount) * 100))}</Text></View>
           <View style={styles.grandRow}>
             <Text style={styles.grandLabel}>Total</Text>
             <Text style={styles.grandValue}>{formatUsd(totals.grandTotalCents)}</Text>
           </View>
         </View>
 
-        <View style={styles.signSection}>
-          <Text style={styles.signHeading}>Accepted by</Text>
+        <View style={styles.signSection} wrap={false}>
+          <Text style={styles.signHeading}>Client acceptance</Text>
+          <Text style={styles.narrative}>By signing below, the client accepts this proposal, including its scope, terms, and total price shown above.</Text>
+          <View style={styles.signLine} /><Text style={styles.signLabel}>Printed name / title</Text>
           <View style={styles.signRow}>
             <View style={styles.signWide}>
               <View style={styles.signLine} />
@@ -183,9 +206,7 @@ export function ProposalDocument({ proposal }: { proposal: ProposalWithLines }) 
           </View>
         </View>
 
-        <Text style={styles.footer} fixed>
-          {BRAND.company} · This Proposal is valid for 30 days from {issued}.
-        </Text>
+        <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) => `${BRAND.company} · Valid for 30 days from ${issued} · Page ${pageNumber} of ${totalPages}`} />
       </Page>
     </Document>
   );

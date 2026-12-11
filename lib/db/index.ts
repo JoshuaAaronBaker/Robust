@@ -4,6 +4,10 @@ import * as schema from './schema';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  max: 10,
+  statement_timeout: 30000,
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
 });
 
 // Drizzle instance with the full schema for the relational query API.

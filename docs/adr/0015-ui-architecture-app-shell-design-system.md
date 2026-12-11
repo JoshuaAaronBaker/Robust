@@ -23,8 +23,10 @@ records the front-end architecture that supports it.
   the `--brand` token (mark, focus rings, active nav, accents). `--primary` is a
   **deepened** orange so white button text meets WCAG AA contrast (~5:1) while
   staying in the RAVE orange family. The brand mark lives in a single `Brand`
-  component (a typographic stand-in until the official SVG is dropped in) reused
-  by the shell, login, and as the reference for PDF letterheads.
+  component using the supplied artwork at `public/branding/rave-logo.png`, reused
+  by the shell and login. A white backing keeps its black tagline legible in dark
+  mode. PDF letterheads embed the same PNG through `PdfBrand`; standalone tracing
+  includes the asset, and only this exact branding URL is public for login use.
 - **Semantic tags are harmonised with orange:** success → emerald, **pending →
   blue** (not amber, which clashes with orange), danger → red (destructive),
   capability → violet, neutral → slate. Expressed as `Badge` variants.
@@ -49,3 +51,48 @@ components in subsequent slices.
   white text on the bright orange fails AA. The bright orange is an accent; the
   deepened orange is the primary fill. Does not reopen ADR 0004 (which concerns
   the legacy RAVE *software*, not the company brand).
+
+## Worksheet simplification (December 2026)
+
+The worksheet uses four task sections: Materials, Labor, Proposal, and Summary.
+Material and labor lists display values; explicit add/edit buttons open a native
+HTML dialog with a labeled form, pending state, and save errors. The browser
+supplies focus containment and Escape dismissal. This limited native-dialog
+choice avoids introducing another dependency for worksheet editing.
+
+Optional discounts use radio choices instead of dropdowns. Proposal text is
+grouped into Overview, System design, Delivery, and Terms; all fields stay mounted
+so saving preserves content across groups. Summary contains the financial
+breakdown, internal material profit, project discount, notes, tax, and shipping.
+Read-only worksheets render values instead of disabled edit forms; navigation
+remains enabled. Employee drafts retain their restricted data projection and
+separate Materials/Labor sections without exposing financial fields.
+
+Jobs use direct workflow filters (All jobs, Projects, Service tickets, CIP), with
+secondary filters behind one labeled Filters button. Active filter counts and
+labels remain visible when the secondary panel is closed. The shared progress
+tracker keeps state colors and labels in smaller cards, and secondary job links
+use the shared navigation strip. No workflow or permission rules change.
+
+## Application-wide task controls (December 2026)
+
+Replace native select menus throughout operational and administration pages with
+`ChoiceField`: short decisions use visible radio cards; clients, staff, vendors,
+catalog items, and longer lists use a searchable native dialog. Preserve the
+existing option values, controlled dependencies, active-account filtering, and
+server validation. Do not change authorization or business transitions to suit UI.
+
+Replace disclosure menus with explicit `ActionPanel` task buttons. Keep next action
+and job facts on the overview; open assignment changes, blockers, history,
+corrections, scheduling, payment recording, and cancellation only on request.
+`JobActionForm` closes its enclosing task after successful saves, retains errors,
+and supports guided intake with mounted fields so Back preserves typed values.
+Billable intake has two steps; service/CIP intake has three. The starting page
+explains the billable/non-billable choice. A shared Quick guide teaches the same
+interaction model from the sidebar.
+
+Native dialogs supply focus containment and Escape. Radio cards retain native
+keyboard behavior and required-field validation. Search choices provide required
+selection feedback, and dependent service choices reset when the category changes.
+Browser checks cover guided validation, Back navigation, keyboard focus restoration,
+small-screen layout, configuration pages, and complete project/service/CIP journeys.

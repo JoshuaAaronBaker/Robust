@@ -1,10 +1,12 @@
+import { freezeProposal } from '@/lib/proposals/snapshots';
+import { readDocument } from '@/lib/storage/documents';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 // Drive the real action code against the real database; stub the session guard
 // (a real PM User is created in beforeAll so stage stamps satisfy the FK) and
 // revalidatePath (mirrors approvals.test.ts).
 const session: { user: Record<string, unknown> } = {
-  user: { id: 'unset', role: 'project_manager' },
+  user: { id: 'unset', role: 'project_manager', isActive: true },
 };
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => session) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -14,6 +16,7 @@ import {
   clients,
   emailMessages,
   estimates,
+  estimateApprovals,
   jobs,
   lineItems,
   proposals,
@@ -47,14 +50,16 @@ let acceptedOptionId: string;
 let awaitingOptionId: string;
 
 const captured: OutboundEmail[] = [];
+const reviewerIds: string[] = [];
 
 /** Seed a Job with an Estimate (one material line) and a Proposal at `status`. */
 async function seedJob(categoryId: string, status: 'draft' | 'sent') {
   const [job] = await db
     .insert(jobs)
-    .values({ clientId, categoryId, status: 'approved', contactEmail: CONTACT_EMAIL, contactName: 'Pat Client' })
+    .values({ clientId, categoryId, pmId, status: 'approved', contactEmail: CONTACT_EMAIL, contactName: 'Pat Client' })
     .returning();
-  const [estimate] = await db.insert(estimates).values({ jobId: job.id }).returning();
+  const [estimate] = await db.insert(estimates).values({ jobId: job.id, approvedAt: status === 'sent' ? new Date() : null }).returning();
+  if (status === 'sent') await db.insert(estimateApprovals).values(reviewerIds.map((reviewerId, position) => ({estimateId: estimate.id, position, reviewerId, approvedAt: new Date()})));
   await db.insert(lineItems).values({
     estimateId: estimate.id,
     kind: 'material',
@@ -64,7 +69,8 @@ async function seedJob(categoryId: string, status: 'draft' | 'sent') {
     clientUnitPrice: '150.00',
     position: 0,
   });
-  await db.insert(proposals).values({ jobId: job.id, status });
+  await db.insert(proposals).values({ jobId: job.id, status, signedDocumentUrl: status === 'sent' ? '/documents/test-signed' : null });
+  if (status === 'sent') await db.transaction(tx => freezeProposal(tx,job.id));
   return job.id;
 }
 
@@ -80,15 +86,20 @@ async function cleanup() {
     await db.delete(clientCategories).where(eq(clientCategories.id, id));
   }
   if (pmId) await db.delete(users).where(eq(users.id, pmId));
+  if (reviewerIds.length) await db.delete(users).where(inArray(users.id, reviewerIds));
 }
 
 beforeAll(async () => {
+  for (let i = 0; i < 4; i++) {
+    const [reviewer] = await db.insert(users).values({email: `notification-reviewer-${i}@example.test`, isApprover: true}).returning();
+    reviewerIds.push(reviewer.id);
+  }
   const [pm] = await db
     .insert(users)
-    .values({ email: `${TAG}-pm@example.com`, name: 'Test PM', role: 'project_manager' })
+    .values({ email: `${TAG}-pm@example.com`, name: 'Test PM', role: 'project_manager', isActive: true })
     .returning();
   pmId = pm.id;
-  session.user = { id: pmId, role: 'project_manager' };
+  session.user = { id: pmId, role: 'project_manager', isActive: true };
 
   const [vendor] = await db.insert(vendors).values({ name: `${TAG} Vendor` }).returning();
   vendorId = vendor.id;
@@ -178,7 +189,8 @@ describe('Client notification + signed Proposal upload (issue #8)', () => {
     await uploadSignedProposal(billableJobId, form);
 
     const proposal = await db.query.proposals.findFirst({ where: eq(proposals.jobId, billableJobId) });
-    expect(proposal!.signedDocumentUrl).toMatch(new RegExp(`/uploads/proposals/${billableJobId}/`));
+    expect(proposal!.signedDocumentUrl).toMatch(/^\/documents\/[0-9a-f-]+$/);
+    expect((await readDocument(proposal!.signedDocumentUrl!.split('/').pop()!)).bytes.subarray(0,5).toString()).toBe('%PDF-');
 
     const stamp = await db
       .select()
@@ -200,7 +212,7 @@ describe('Client notification + signed Proposal upload (issue #8)', () => {
     expect(job!.status).toBe('approved');
   });
 
-  it('"Accepted/signed" signs the Proposal and releases a billable Job to awaiting_deposit', async () => {
+  it('"Accepted/signed" signs the Proposal and releases a billable Job to awaiting_client_po', async () => {
     const form = new FormData();
     form.set('optionId', acceptedOptionId);
     await recordClientResponse(billableJobId, form);
@@ -210,15 +222,15 @@ describe('Client notification + signed Proposal upload (issue #8)', () => {
     expect(proposal!.signedAt).toBeInstanceOf(Date);
 
     const job = await db.query.jobs.findFirst({ where: eq(jobs.id, billableJobId) });
-    expect(job!.status).toBe('awaiting_deposit');
+    expect(job!.status).toBe('awaiting_client_po');
   });
 
-  it('"Accepted/signed" releases a non-billable Job straight to in_progress', async () => {
+  it('"Accepted/signed" releases a non-billable Job to explicit work authorization', async () => {
     const form = new FormData();
     form.set('optionId', acceptedOptionId);
     await recordClientResponse(nonBillableJobId, form);
 
     const job = await db.query.jobs.findFirst({ where: eq(jobs.id, nonBillableJobId) });
-    expect(job!.status).toBe('in_progress');
+    expect(job!.status).toBe('awaiting_client_po');
   });
 });

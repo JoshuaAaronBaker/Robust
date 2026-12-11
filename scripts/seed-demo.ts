@@ -12,7 +12,6 @@ import {
   estimateTemplateLines,
   estimateTemplates,
   estimates,
-  invoices,
   jobAssignments,
   jobs,
   lineItems,
@@ -49,6 +48,10 @@ import {
 
 const DEMO_PASSWORD = 'demo1234';
 const DEMO_DOMAIN = '@robust.demo';
+
+if (process.env.DEPLOYMENT_ENV === 'pilot' || process.env.AUTH_MODE === 'entra') throw new Error('Demo/password seeding is disabled for the pilot');
+const seedTarget = new URL(process.env.DATABASE_URL ?? 'postgresql://invalid/');
+if (!['localhost', '127.0.0.1', '::1'].includes(seedTarget.hostname) || !seedTarget.pathname.slice(1)) throw new Error('Demo/password seeds only run against a local development database');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool);
@@ -309,11 +312,12 @@ async function main() {
       await tx.insert(stageRecords).values({ stageKey, jobId, completedById: byId, completedAt: when });
     };
 
-    /* (1) Intake only --------------------------------------------- */
+    /* (1) Intake — routed to the VP, awaiting PM selection ---------- */
     const job1 = (await tx.insert(jobs).values({
       clientId: clientByName.get('Riverside Community Clinic')!,
       categoryId: categoryByName.get('New Clients')!,
       status: 'intake',
+      vpId: u('Dana Cole'),
       contactName: 'Erin Sloan',
       contactDepartment: 'Facilities',
       contactPhone: '951-555-0190',
@@ -321,7 +325,14 @@ async function main() {
       notes: 'New client — single huddle room quote requested.',
       createdAt: daysAgo(2),
     }).returning())[0];
-    await stamp(job1.id, 'incoming_job', u('Jordan Kim'), daysAgo(2));
+    for (const stageKey of ['incoming_job', 'select_category', 'select_vp']) {
+      await stamp(job1.id, stageKey, u('Jordan Kim'), daysAgo(2));
+    }
+    await tx.insert(notifications).values({
+      userId: u('Dana Cole'),
+      jobId: job1.id,
+      message: 'An incoming Job is awaiting your Project Manager selection.',
+    });
 
     /* (2) Estimating — estimate with material lines, not approved -- */
     const job2 = (await tx.insert(jobs).values({

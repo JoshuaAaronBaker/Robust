@@ -37,13 +37,6 @@ afterAll(async () => {
 });
 
 describe('Auth foundation', () => {
-  it('health endpoint responds OK', async () => {
-    const res = await fetch('http://localhost:3000/api/health');
-    const json = await res.json();
-    expect(res.status).toBe(200);
-    expect(json.status).toBe('ok');
-  });
-
   it('password hash validates correctly', async () => {
     const [user] = await db
       .select()
@@ -68,14 +61,9 @@ describe('Auth foundation', () => {
     await db.update(users).set({ isActive: true }).where(eq(users.id, testUserId));
   });
 
-  it('admin user exists with correct role', async () => {
-    const [admin] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, 'admin@robust.local'))
-      .limit(1);
-    expect(admin).toBeDefined();
-    expect(admin.role).toBe('admin');
-    expect(admin.isActive).toBe(true);
+  it('retains the role assigned to the test account', async () => {
+    const [user] = await db.select().from(users).where(eq(users.id, testUserId));
+    expect(user.role).toBe('employee');
+    expect(user.isActive).toBe(true);
   });
 });

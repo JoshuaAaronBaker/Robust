@@ -1,14 +1,15 @@
 import { db } from '@/lib/db';
 import { jobs, jobAssignments } from '@/lib/db/schema';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { visibleServiceCondition } from '@/lib/services/access';
 
 /**
  * Assignment-based read access for the Job list (ADR 0006).
  *
  * - Admin / General Manager: management tiers — see every Job.
- * - Project Manager: only Jobs they are assigned to as PM (`jobs.pmId`).
- * - Employee: only Jobs they are a Team member on (`job_assignments`). Team
- *   assignment lands in a later slice, so today this is correctly empty.
+ * - Every selected VP sees the Jobs routed to them (`jobs.vpId`).
+ * - Project Manager: also sees Jobs assigned to them as PM (`jobs.pmId`).
+ * - Employee: also sees Jobs they are a Team member on (`job_assignments`).
  *
  * Authority to *act* on a Job still comes from Assignment — this is just the
  * visibility gate that decides which Jobs appear in the list at all.
@@ -26,6 +27,7 @@ const jobWith = {
   productionType: true,
   vp: true,
   pm: true,
+  responsibleEmployee: true,
 } as const;
 
 export async function listJobsForViewer(viewer: JobListViewer) {
@@ -36,26 +38,24 @@ export async function listJobsForViewer(viewer: JobListViewer) {
   if (viewer.role === 'project_manager') {
     return db.query.jobs.findMany({
       with: jobWith,
-      where: eq(jobs.pmId, viewer.id),
+      where: or(and(eq(jobs.workflow, 'project'), or(eq(jobs.pmId, viewer.id), eq(jobs.vpId, viewer.id), eq(jobs.createdById, viewer.id))), await visibleServiceCondition(viewer)),
       orderBy: [desc(jobs.createdAt)],
     });
   }
 
-  // Employee: scoped to Team membership. No team assignment exists yet, so the
-  // list is empty — the correct state until that slice ships.
+  // Employees can also be selected as a Job's VP; authority is per assignment.
   const memberships = await db
     .select({ jobId: jobAssignments.jobId })
     .from(jobAssignments)
     .where(eq(jobAssignments.userId, viewer.id));
 
-  if (memberships.length === 0) return [];
-
   return db.query.jobs.findMany({
     with: jobWith,
-    where: inArray(
-      jobs.id,
-      memberships.map((m) => m.jobId),
-    ),
+    where: or(and(eq(jobs.workflow, 'project'), or(
+      eq(jobs.vpId, viewer.id),
+      eq(jobs.createdById, viewer.id), eq(jobs.responsibleEmployeeId, viewer.id),
+      memberships.length > 0 ? inArray(jobs.id, memberships.map((m) => m.jobId)) : undefined,
+    )), await visibleServiceCondition(viewer)),
     orderBy: [desc(jobs.createdAt)],
   });
 }

@@ -1,5 +1,12 @@
 .git
-.next
+.next*
 node_modules
-.env.local
+.env*
+.data
+public/uploads
+output
+exports
+test-results
+playwright-report
+.agents
 npm-debug.log*

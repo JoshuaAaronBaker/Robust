@@ -1,4 +1,5 @@
 'use server';
+import { assertProject } from '@/lib/jobs/project-guard';
 
 import { db } from '@/lib/db';
 import { jobs, stageOptions, stageRecords, stageRecordSelections } from '@/lib/db/schema';
@@ -29,13 +30,14 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function requireStageActor(jobId: string) {
   const session = await auth();
   const user = session?.user;
-  if (!user) throw new Error('Forbidden');
+  if (!user?.isActive) throw new Error('Forbidden');
 
   const job = await db.query.jobs.findFirst({
     where: eq(jobs.id, jobId),
-    columns: { id: true, pmId: true },
+    columns: { id: true, pmId: true, workflow: true },
   });
   if (!job) throw new Error('Job not found');
+    assertProject(job);
 
   const isOwningPm = user.role === 'project_manager' && job.pmId === user.id;
   if (user.role !== 'admin' && !isOwningPm) throw new Error('Forbidden');
@@ -89,6 +91,11 @@ export async function completeStage(jobId: string, stageKey: string, formData: F
 
   const stage = getStage(stageKey);
   if (!stage) throw new Error('Unknown stage');
+  if (['management_review_approval', 'convert_estimate_to_proposal', 'combine_estimate_with_proposal'].includes(stageKey)) throw new Error('Use the four-step review; approval stages cannot be completed or skipped manually');
+  if (stageKey === 'select_pm') throw new Error('The responsible VP must select the PM from the Job overview');
+
+  if (['completion', 'completed_job', 'assign_team_members', 'schedule_install_preassemble', 'notify_client', 'receive_from_client', 'record_client_response', 'generate_purchase_orders'].includes(stageKey)) throw new Error('Use the dedicated job action; this checklist does not perform business operations');
+  if (stageKey === 'authorizing_project_manager') throw new Error('Authorize work from the Client PO section');
 
   const optionIds = (formData.getAll('optionId') as string[]).map((s) => s.trim()).filter(Boolean);
 
@@ -119,6 +126,10 @@ export async function markStageNotApplicable(jobId: string, stageKey: string, fo
 
   const stage = getStage(stageKey);
   if (!stage) throw new Error('Unknown stage');
+  if (['management_review_approval', 'convert_estimate_to_proposal', 'combine_estimate_with_proposal'].includes(stageKey)) throw new Error('Use the four-step review; approval stages cannot be completed or skipped manually');
+  if (['completion', 'completed_job', 'assign_team_members', 'schedule_install_preassemble', 'notify_client', 'receive_from_client', 'record_client_response', 'generate_purchase_orders'].includes(stageKey)) throw new Error('Use the dedicated job action; this checklist does not perform business operations');
+  if (stageKey === 'authorizing_project_manager') throw new Error('Work authorization cannot be skipped; use the Client PO section');
+  if (stageKey === 'select_pm') throw new Error('PM selection cannot be skipped; the responsible VP must select a PM');
 
   await db.transaction(async (tx) => {
     await assertNotRecorded(tx, jobId, stageKey);

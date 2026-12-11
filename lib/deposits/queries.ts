@@ -1,3 +1,4 @@
+import { jobIsBillable } from '@/lib/jobs/preparation';
 import { db } from '@/lib/db';
 import { jobs, payments } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';
@@ -41,7 +42,7 @@ export async function getDepositForJob(jobId: string) {
 
   return {
     job,
-    isBillable: job.category?.isBillable ?? false,
+    isBillable: jobIsBillable(job),
     proposal: proposal ?? null,
     proposalGrandTotalCents: totals?.grandTotalCents ?? null,
     depositAmount: job.depositAmount,

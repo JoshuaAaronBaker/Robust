@@ -8,6 +8,10 @@ cross-cutting **Capability** flags layer on top — **Approver** (approve
 Estimates/Proposals) and **Finance** (approve Purchase Orders) — held mainly by
 management/Admin Users.
 
+ADR 0016 extends assignment-based visibility to the responsible VP and gives
+that VP exclusive authority to select the initial PM for the Job. This uses
+the existing per-Job VP assignment without adding a Role or capability flag.
+
 The VP, Approver, PM, and Team-member dropdowns in the workflow reference real
 Users who log in and act, not free-text names.
 

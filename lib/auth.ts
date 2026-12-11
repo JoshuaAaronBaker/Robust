@@ -1,9 +1,10 @@
 import NextAuth from 'next-auth';
+import MicrosoftEntraID from 'next-auth/providers/microsoft-entra-id';
 import Credentials from 'next-auth/providers/credentials';
 import { compare } from 'bcryptjs';
 import { db } from './db';
-import { users } from './db/schema';
-import { eq } from 'drizzle-orm';
+import { users, identityLinks } from './db/schema';
+import { and, eq } from 'drizzle-orm';
 import { authConfig } from './auth.config';
 
 // Full auth config: runs in the Node.js runtime only (never in Edge middleware).
@@ -12,12 +13,20 @@ import { authConfig } from './auth.config';
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
+    ...(process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER ? [MicrosoftEntraID({
+      issuer: process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER,
+      clientId: process.env.AUTH_MICROSOFT_ENTRA_ID_ID,
+      clientSecret: process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET,
+      authorization: { params: { scope: 'openid profile email' } },
+      profile(profile) { return { id: profile.sub, name: profile.name, email: profile.email ?? profile.preferred_username }; },
+    })] : []),
     Credentials({
       credentials: {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
+        if (process.env.DEPLOYMENT_ENV === 'pilot' || process.env.AUTH_MODE === 'entra') return null;
         if (!credentials?.email || !credentials?.password) return null;
 
         const [user] = await db
@@ -38,11 +47,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: 'jwt', maxAge: 60 * 60 * 8 },
   callbacks: {
     ...authConfig.callbacks,
-    async jwt({ token, user }) {
+    async signIn({ user, account, profile }) {
+      if (account?.provider !== 'microsoft-entra-id') return process.env.DEPLOYMENT_ENV !== 'pilot' && process.env.AUTH_MODE !== 'entra';
+      const claims = profile as { tid?: string; oid?: string } | undefined;
+      const issuer = process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER;
+      if (!claims?.tid || !claims.oid || issuer !== `https://login.microsoftonline.com/${claims.tid}/v2.0`) return false;
+      const [link] = await db.select({ user: users }).from(identityLinks).innerJoin(users, eq(users.id, identityLinks.userId))
+        .where(and(eq(identityLinks.tenantId, claims.tid), eq(identityLinks.objectId, claims.oid), eq(users.isActive, true))).limit(1);
+      if (!link) return false;
+      user.id = link.user.id;
+      return true;
+    },
+    async jwt({ token, user, account }) {
       if (user) token.sub = user.id;
+      if (account) token.authProvider = account.provider;
       return token;
     },
     async session({ session, token }) {
+      if ((process.env.DEPLOYMENT_ENV === 'pilot' || process.env.AUTH_MODE === 'entra') && token.authProvider !== 'microsoft-entra-id') {
+        session.user.isActive = false;
+        return session;
+      }
       if (!token.sub) return session;
 
       // Re-fetch from DB so role changes and deactivations take effect immediately.

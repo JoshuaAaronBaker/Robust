@@ -1,3 +1,4 @@
+import { PdfBrand } from '@/lib/pdf/brand';
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import {
   poLineTotalCents,
@@ -16,15 +17,11 @@ import { formatUsd } from '@/lib/money';
 
 const BRAND = {
   company: 'RAVE',
-  tagline: 'Robust Audio Visual Engineering',
 } as const;
 
 const styles = StyleSheet.create({
   page: { paddingVertical: 40, paddingHorizontal: 44, fontSize: 10, color: '#1f2937', fontFamily: 'Helvetica' },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
-  logoBox: { backgroundColor: '#F15A29', borderRadius: 3, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
-  logoWord: { color: '#ffffff', fontSize: 22, fontFamily: 'Helvetica-BoldOblique', letterSpacing: 1 },
-  tagline: { fontSize: 8, color: '#1f2937', marginTop: 3, fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', letterSpacing: 1 },
   docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold', textAlign: 'right' },
   docMeta: { fontSize: 9, color: '#6b7280', textAlign: 'right', marginTop: 2 },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
@@ -70,12 +67,7 @@ export function PurchaseOrderDocument({ po }: { po: PurchaseOrderWithLines }) {
     <Document title={`Purchase Order — ${po.vendor.name}`} author={BRAND.company}>
       <Page size="LETTER" style={styles.page}>
         <View style={styles.brandRow}>
-          <View>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoWord}>{BRAND.company}</Text>
-            </View>
-            <Text style={styles.tagline}>{BRAND.tagline}</Text>
-          </View>
+          <PdfBrand />
           <View>
             <Text style={styles.docTitle}>PURCHASE ORDER</Text>
             <Text style={styles.docMeta}>{issued}</Text>

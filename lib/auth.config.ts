@@ -20,6 +20,7 @@ export const authConfig: NextAuthConfig = {
         nextUrl.pathname.startsWith('/api/auth') ||
         nextUrl.pathname.startsWith('/api/health') ||
         nextUrl.pathname.startsWith('/_next') ||
+        nextUrl.pathname === '/branding/rave-logo.png' ||
         nextUrl.pathname === '/favicon.ico';
 
       if (isPublic) return true;

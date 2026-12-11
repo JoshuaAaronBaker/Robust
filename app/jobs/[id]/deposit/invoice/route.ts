@@ -1,3 +1,4 @@
+import { requireJobAccess } from '@/lib/access/jobs';
 import { auth } from '@/lib/auth';
 import { getDepositForJob } from '@/lib/deposits/queries';
 import { renderDepositInvoicePdf } from '@/lib/deposits/deposit-invoice-pdf';
@@ -12,10 +13,12 @@ export const runtime = 'nodejs';
  * grand total — so it always reflects the latest figures (never re-keyed). GM and
  * Admin only; the Deposit Invoice exists for billable Jobs whose deposit is set.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
+  await requireJobAccess(params.id, 'view');
   const session = await auth();
   const role = session?.user?.role;
-  if (!session?.user || (role !== 'admin' && role !== 'general_manager')) {
+  if (!session?.user?.isActive || (role !== 'admin' && role !== 'general_manager')) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 

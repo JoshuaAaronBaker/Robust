@@ -1,10 +1,32 @@
 'use server';
+import { freezeProposal } from '@/lib/proposals/snapshots';
+import { requireProjectJob } from '@/lib/jobs/project-guard';
 
 import { db } from '@/lib/db';
-import { estimates, lineItems, proposals } from '@/lib/db/schema';
+import { estimates, jobs, lineItems, proposals } from '@/lib/db/schema';
 import { and, eq, max } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireCompletedReview, withEditableEstimate, type ApprovalTx } from '@/lib/approvals/guards';
+import { requireJobAccess } from '@/lib/access/jobs';
 import { revalidatePath } from 'next/cache';
+import { parseProposalContent } from '@/lib/proposals/content';
+import type { JobFormState } from '@/lib/jobs/form-state';
+
+/** Scope and pricing share the same lock, revision history, and review version. */
+export async function saveProposalContent(jobId: string, _state: JobFormState, form: FormData): Promise<JobFormState> {
+  try {
+    await requireProjectJob(jobId);
+    await requireProposalEditor(jobId);
+    const content = parseProposalContent(form);
+    await withEditableEstimate(jobId, { expectedVersion: String(form.get('expectedVersion') ?? '') }, async tx => {
+      const proposal = await tx.query.proposals.findFirst({ where: eq(proposals.jobId, jobId) });
+      const snapshot = await tx.query.proposalSnapshots.findFirst({ where: (table, { eq }) => eq(table.jobId, jobId) });
+      if (!proposal || proposal.status !== 'draft' || snapshot) throw new Error('Only an unreleased draft proposal can be edited');
+      await tx.update(proposals).set({ content, updatedAt: new Date() }).where(eq(proposals.id, proposal.id));
+    });
+    revalidatePath(`/jobs/${jobId}`, 'layout');
+    return {};
+  } catch (error) { return { error: error instanceof Error ? error.message : 'Unable to save proposal details' }; }
+}
 
 /**
  * The Proposal builder (workflow stage 10 "Convert Estimate to Proposal"). A PM
@@ -18,13 +40,8 @@ import { revalidatePath } from 'next/cache';
  * never stored — they're derived from the lines at read time (see queries.ts).
  */
 
-async function requireProposalEditor() {
-  const session = await auth();
-  const role = session?.user?.role;
-  if (!session?.user || (role !== 'admin' && role !== 'project_manager')) {
-    throw new Error('Forbidden');
-  }
-  return session.user;
+async function requireProposalEditor(jobId: string) {
+  return (await requireJobAccess(jobId, 'edit')).user;
 }
 
 function field(formData: FormData, key: string): string | null {
@@ -53,8 +70,8 @@ function path(jobId: string) {
 }
 
 /** Next free position within the Job's line set, so new labor lines append in order. */
-async function nextPosition(estimateId: string): Promise<number> {
-  const [{ value } = { value: null }] = await db
+async function nextPosition(estimateId: string, tx: ApprovalTx): Promise<number> {
+  const [{ value } = { value: null }] = await tx
     .select({ value: max(lineItems.position) })
     .from(lineItems)
     .where(eq(lineItems.estimateId, estimateId));
@@ -72,9 +89,10 @@ async function nextPosition(estimateId: string): Promise<number> {
  * just turns a violation into a clean message.
  */
 export async function createProposal(jobId: string) {
-  await requireProposalEditor();
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
 
-  await db.transaction(async (tx) => {
+  await withEditableEstimate(jobId, {}, async (tx) => {
     const estimate = await tx.query.estimates.findFirst({ where: eq(estimates.jobId, jobId) });
     if (!estimate) throw new Error('Build the Estimate before starting the Proposal');
 
@@ -85,6 +103,7 @@ export async function createProposal(jobId: string) {
   });
 
   revalidatePath(path(jobId));
+  revalidatePath(`/jobs/${jobId}/estimate`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -97,18 +116,21 @@ export async function createProposal(jobId: string) {
  * line's wholesale cost, description, and Vendor stay owned by the Estimate.
  */
 export async function setLineClientPrice(lineId: string, jobId: string, formData: FormData) {
-  await requireProposalEditor();
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
+  await withEditableEstimate(jobId, { lineId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
 
-  const [line] = await db.select().from(lineItems).where(eq(lineItems.id, lineId)).limit(1);
+  const [line] = await tx.select().from(lineItems).where(eq(lineItems.id, lineId)).limit(1);
   if (!line) throw new Error('Line not found');
   if (line.kind !== 'material') throw new Error('Only material lines carry a separate client price here');
 
-  await db
+  await tx
     .update(lineItems)
     .set({ clientUnitPrice: money(formData, 'clientUnitPrice') })
     .where(eq(lineItems.id, lineId));
 
-  revalidatePath(path(jobId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
 /* ------------------------------------------------------------------ */
@@ -116,30 +138,35 @@ export async function setLineClientPrice(lineId: string, jobId: string, formData
 /* ------------------------------------------------------------------ */
 
 export async function addLaborLine(estimateId: string, jobId: string, formData: FormData) {
-  await requireProposalEditor();
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
+  await withEditableEstimate(jobId, { estimateId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
 
   const description = field(formData, 'description');
   if (!description) throw new Error('Labor description is required');
 
-  await db.insert(lineItems).values({
+  await tx.insert(lineItems).values({
     estimateId,
     kind: 'labor',
     description,
     quantity: quantity(formData),
     clientUnitPrice: money(formData, 'clientUnitPrice'),
-    position: await nextPosition(estimateId),
+    position: await nextPosition(estimateId, tx),
   });
 
-  revalidatePath(path(jobId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
 export async function updateLaborLine(lineId: string, jobId: string, formData: FormData) {
-  await requireProposalEditor();
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
+  await withEditableEstimate(jobId, { lineId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
 
   const description = field(formData, 'description');
   if (!description) throw new Error('Labor description is required');
 
-  await db
+  await tx
     .update(lineItems)
     .set({
       description,
@@ -148,13 +175,17 @@ export async function updateLaborLine(lineId: string, jobId: string, formData: F
     })
     .where(and(eq(lineItems.id, lineId), eq(lineItems.kind, 'labor')));
 
-  revalidatePath(path(jobId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
-export async function deleteLaborLine(lineId: string, jobId: string) {
-  await requireProposalEditor();
-  await db.delete(lineItems).where(and(eq(lineItems.id, lineId), eq(lineItems.kind, 'labor')));
-  revalidatePath(path(jobId));
+export async function deleteLaborLine(lineId: string, jobId: string, formData: FormData) {
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
+  await withEditableEstimate(jobId, { lineId, expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
+  await tx.delete(lineItems).where(and(eq(lineItems.id, lineId), eq(lineItems.kind, 'labor')));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }
 
 /* ------------------------------------------------------------------ */
@@ -170,20 +201,18 @@ export async function deleteLaborLine(lineId: string, jobId: string) {
  * skipping the review view.
  */
 export async function sendProposal(jobId: string) {
-  await requireProposalEditor();
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
 
   await db.transaction(async (tx) => {
+    const [job] = await tx.select().from(jobs).where(eq(jobs.id, jobId)).for('update');
+    if (!job || ['cancelled','closed','paid'].includes(job.status)) throw new Error('This job is closed');
     const proposal = await tx.query.proposals.findFirst({ where: eq(proposals.jobId, jobId) });
     if (!proposal) throw new Error('There is no Proposal to send');
     if (proposal.status === 'signed') throw new Error('This Proposal has already been signed');
 
-    const estimate = await tx.query.estimates.findFirst({
-      where: eq(estimates.jobId, jobId),
-      columns: { approvedAt: true },
-    });
-    if (!estimate?.approvedAt) {
-      throw new Error('The Estimate must be approved before the Proposal can be sent');
-    }
+    await requireCompletedReview(tx, jobId);
+    await freezeProposal(tx, jobId);
 
     await tx
       .update(proposals)
@@ -192,6 +221,7 @@ export async function sendProposal(jobId: string) {
   });
 
   revalidatePath(path(jobId));
+  revalidatePath(`/jobs/${jobId}/estimate`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -204,18 +234,19 @@ export async function sendProposal(jobId: string) {
  * time and never auto-derived from the Client (the returning flag only prompts).
  */
 export async function setDiscount(jobId: string, formData: FormData) {
-  await requireProposalEditor();
+  await requireProjectJob(jobId);
+  await requireProposalEditor(jobId);
+  await withEditableEstimate(jobId, { expectedVersion: String(formData.get('expectedVersion') ?? '') }, async tx => {
 
   const type = field(formData, 'discountType');
   const rawValue = field(formData, 'discountValue');
 
   if (!type || !rawValue) {
-    await db
+    await tx
       .update(proposals)
       .set({ discountType: null, discountValue: null, updatedAt: new Date() })
       .where(eq(proposals.jobId, jobId));
-    revalidatePath(path(jobId));
-    return;
+      return;
   }
 
   if (type !== 'percent' && type !== 'amount') throw new Error('Invalid discount type');
@@ -223,10 +254,11 @@ export async function setDiscount(jobId: string, formData: FormData) {
   if (!Number.isFinite(value) || value < 0) throw new Error('Discount must be a non-negative number');
   if (type === 'percent' && value > 100) throw new Error('A percent discount cannot exceed 100');
 
-  await db
+  await tx
     .update(proposals)
     .set({ discountType: type, discountValue: value.toFixed(2), updatedAt: new Date() })
     .where(eq(proposals.jobId, jobId));
 
-  revalidatePath(path(jobId));
+  });
+  revalidatePath(`/jobs/${jobId}`, 'layout');
 }

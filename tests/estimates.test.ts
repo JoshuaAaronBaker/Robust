@@ -1,14 +1,17 @@
+import { versioned } from './helpers/worksheet';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 
 // The server actions guard on the session and call revalidatePath; stub both so
 // we can drive the real action code against the real database (mirrors the
 // integration style of tests/jobs.test.ts, but exercising the actions directly).
+const identity = vi.hoisted(() => ({ id: '' }));
 vi.mock('@/lib/auth', () => ({
-  auth: vi.fn(async () => ({ user: { id: 'estimator-test', role: 'project_manager' } })),
+  auth: vi.fn(async () => ({ user: { id: identity.id, role: 'admin', isActive: true } })),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import {
+  users,
   catalogItems,
   clientCategories,
   clients,
@@ -50,10 +53,13 @@ async function cleanup() {
   if (categoryId) await db.delete(clientCategories).where(eq(clientCategories.id, categoryId));
   if (projectTypeId) await db.delete(projectTypes).where(eq(projectTypes.id, projectTypeId));
   if (vendorId) await db.delete(vendors).where(eq(vendors.id, vendorId));
+  if (identity.id) await db.delete(users).where(eq(users.id, identity.id));
 }
 
 beforeAll(async () => {
   await cleanup();
+  const [actor] = await db.insert(users).values({ email: 'estimator-worksheet@test.local', name: 'Worksheet test', role: 'admin' }).returning();
+  identity.id = actor.id;
 
   const [vendor] = await db.insert(vendors).values({ name: `${TAG} Vendor` }).returning();
   vendorId = vendor.id;
@@ -150,7 +156,7 @@ describe('Estimate builder (issue #5)', () => {
     form.set('vendorId', vendorId);
     form.set('quantity', projectorLine.quantity); // 2
     form.set('wholesaleUnitCost', '600.00'); // was 500
-    await updateEstimateLine(projectorLine.id, jobId, form);
+    await updateEstimateLine(projectorLine.id, jobId, await versioned(jobId, form));
 
     const after = await getEstimateForJob(jobId);
     // 2×600 + 2×50 = 1300.00
@@ -164,7 +170,7 @@ describe('Estimate builder (issue #5)', () => {
     form.set('wholesaleUnitCost', '20.00');
 
     const estimate = await getEstimateForJob(jobId);
-    await addEstimateLine(estimate!.id, jobId, form);
+    await addEstimateLine(estimate!.id, jobId, await versioned(jobId, form));
 
     const after = await getEstimateForJob(jobId);
     expect(after!.lineItems).toHaveLength(3);
@@ -179,7 +185,7 @@ describe('Estimate builder (issue #5)', () => {
     const bracket = before!.lineItems.find((l) => l.description === `${TAG} Custom Bracket`)!;
     expect(bracket.catalogItemId).toBeNull();
 
-    await saveLineToCatalog(bracket.id, jobId);
+    await saveLineToCatalog(bracket.id, jobId, await versioned(jobId));
 
     const [reloaded] = await db.select().from(lineItems).where(eq(lineItems.id, bracket.id)).limit(1);
     expect(reloaded.catalogItemId).not.toBeNull();

@@ -1,3 +1,4 @@
+import { PdfBrand } from '@/lib/pdf/brand';
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { formatCents } from '@/lib/proposals/queries';
 import type { DepositView } from '@/lib/deposits/queries';
@@ -14,14 +15,11 @@ import type { DepositView } from '@/lib/deposits/queries';
 // admin-configurable.
 const BRAND = {
   company: 'Robust',
-  tagline: 'Audio / Visual Installation',
 } as const;
 
 const styles = StyleSheet.create({
   page: { paddingVertical: 40, paddingHorizontal: 44, fontSize: 10, color: '#1f2937', fontFamily: 'Helvetica' },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
-  company: { fontSize: 22, fontFamily: 'Helvetica-Bold', color: '#1d4ed8' },
-  tagline: { fontSize: 9, color: '#6b7280', marginTop: 2 },
   docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold', textAlign: 'right' },
   docMeta: { fontSize: 9, color: '#6b7280', textAlign: 'right', marginTop: 2 },
   clientBlock: { marginBottom: 18 },
@@ -56,10 +54,7 @@ export function DepositInvoiceDocument({ deposit }: { deposit: DepositView }) {
     <Document title={`Deposit Invoice — ${job.client?.name ?? 'Job'}`} author={BRAND.company}>
       <Page size="LETTER" style={styles.page}>
         <View style={styles.brandRow}>
-          <View>
-            <Text style={styles.company}>{BRAND.company}</Text>
-            <Text style={styles.tagline}>{BRAND.tagline}</Text>
-          </View>
+          <PdfBrand />
           <View>
             <Text style={styles.docTitle}>DEPOSIT INVOICE</Text>
             <Text style={styles.docMeta}>{issued}</Text>

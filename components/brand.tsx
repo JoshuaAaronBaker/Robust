@@ -1,43 +1,27 @@
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 /**
  * The RAVE brand mark (ADR 0015) — RAVE = Robust Audio Visual Engineering.
- * A typographic stand-in for the logo: a bright-orange block with the "RAVE"
- * wordmark, optionally over the tagline. Swap in the official SVG later without
- * touching call sites. Used in the app shell header, the login screen, and as
- * the brand reference for PDFs.
+ * Official supplied artwork, including its tagline. A white backing preserves
+ * the black tagline on both light and dark app surfaces.
  */
 export function Brand({
   size = 'md',
-  showTagline = false,
   className,
 }: {
   size?: 'sm' | 'md' | 'lg';
-  showTagline?: boolean;
   className?: string;
 }) {
   const wordmark = {
-    sm: 'px-2 py-0.5 text-base',
-    md: 'px-2.5 py-1 text-xl',
-    lg: 'px-3 py-1.5 text-3xl',
+    sm: 'w-32',
+    md: 'w-48',
+    lg: 'w-[280px]',
   }[size];
 
   return (
-    <div className={cn('inline-flex flex-col', className)}>
-      <span
-        className={cn(
-          'inline-block rounded bg-brand font-extrabold italic tracking-tight text-brand-foreground',
-          wordmark,
-        )}
-        aria-label="RAVE — Robust Audio Visual Engineering"
-      >
-        RAVE
-      </span>
-      {showTagline && (
-        <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-foreground">
-          Robust Audio Visual Engineering
-        </span>
-      )}
+    <div className={cn('inline-block max-w-full shrink-0 rounded bg-white p-2', wordmark, className)}>
+      <Image src="/branding/rave-logo.png" alt="RAVE — Robust Audio Visual Engineering" width={860} height={228} priority unoptimized className="h-auto w-full" />
     </div>
   );
 }

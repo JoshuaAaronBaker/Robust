@@ -3,6 +3,7 @@
 import { db } from '@/lib/db';
 import {
   clientCategories,
+  jobs,
   projectTypes,
   productionTypes,
   stageOptions,
@@ -14,7 +15,7 @@ import { isConfigurableStageKey } from '@/lib/workflow/stages';
 
 /**
  * Admin-only CRUD for the lookup data the rest of the app depends on
- * (ADR 0002/0005/0013): Client Categories, Project Types, Production Types,
+ * (ADR 0002/0005/0013): Client Categories, Project Categories, Production Types,
  * and per-stage dropdown option values.
  *
  * Every list is soft-deleted via `isActive` so historical Jobs keep their
@@ -25,7 +26,7 @@ const CONFIG_PATH = '/admin/config';
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') {
+  if (!session?.user?.isActive || session.user.role !== 'admin') {
     throw new Error('Forbidden');
   }
 }
@@ -51,10 +52,15 @@ export async function createClientCategory(formData: FormData) {
 
 export async function updateClientCategory(id: string, formData: FormData) {
   await requireAdmin();
-  await db
-    .update(clientCategories)
-    .set({ name: requiredName(formData), isBillable: formData.get('isBillable') === 'on' })
-    .where(eq(clientCategories.id, id));
+  await db.transaction(async tx => {
+    const [category] = await tx.select().from(clientCategories).where(eq(clientCategories.id, id)).for('update');
+    if (!category) throw new Error('Category not found');
+    const billable = formData.get('isBillable') === 'on';
+    if (billable !== category.isBillable && await tx.query.jobs.findFirst({ where: eq(jobs.categoryId, id) })) {
+      throw new Error('This category is used by existing jobs. Create a new category to change billability.');
+    }
+    await tx.update(clientCategories).set({ name: requiredName(formData), isBillable: billable }).where(eq(clientCategories.id, id));
+  });
   revalidatePath(`${CONFIG_PATH}/client-categories`);
 }
 
@@ -65,7 +71,7 @@ export async function setClientCategoryActive(id: string, isActive: boolean) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Project Types — the technical axis                                  */
+/* Project Categories — the technical axis                                  */
 /* ------------------------------------------------------------------ */
 
 export async function createProjectType(formData: FormData) {

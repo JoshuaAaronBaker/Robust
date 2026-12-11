@@ -9,7 +9,7 @@ import { revalidatePath } from 'next/cache';
 
 async function requireAdmin() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') {
+  if (!session?.user?.isActive || session.user.role !== 'admin') {
     throw new Error('Forbidden');
   }
 }

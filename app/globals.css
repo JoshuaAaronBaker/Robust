@@ -114,3 +114,21 @@
     text-wrap: balance;
   }
 }
+
+@layer components {
+  .workspace-card { @apply min-w-0 rounded-xl border bg-card shadow-sm; }
+  .workspace-label { @apply grid gap-2 text-sm font-medium; }
+  .workspace-input { @apply w-full min-w-0 rounded-lg border border-input px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring; }
+  .workspace-button { @apply inline-flex items-center justify-center rounded-lg border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50; }
+  .workspace-primary { @apply inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50; }
+  .worksheet-table { @apply w-full text-sm; }
+  .worksheet-table th { @apply relative border-b bg-muted/30 px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground; }
+  .worksheet-table td { @apply border-b px-4 py-4; }
+}
+
+@layer components {
+  .choice-card { @apply flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm leading-relaxed transition-colors hover:border-primary hover:bg-accent/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring; }
+  .choice-card-selected { @apply border-primary bg-accent text-accent-foreground; }
+  .choice-dialog { @apply max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/40; }
+  .task-button { @apply flex w-full items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-primary hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring; }
+}

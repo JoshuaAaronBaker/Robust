@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -10,16 +10,12 @@ import { Button } from '@/components/ui/button';
  * applies a saved 'dark' choice before paint to avoid a flash.
  */
 export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    setDark(document.documentElement.classList.contains('dark'));
-  }, []);
+  const dark = useSyncExternalStore(subscribe, () => document.documentElement.classList.contains('dark'), () => false);
 
   function toggle() {
     const next = !dark;
-    setDark(next);
     document.documentElement.classList.toggle('dark', next);
+    window.dispatchEvent(new Event('theme-change'));
     try {
       localStorage.setItem('theme', next ? 'dark' : 'light');
     } catch {
@@ -49,4 +45,9 @@ function SunIcon() {
       <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
     </svg>
   );
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('theme-change', onChange);
+  return () => window.removeEventListener('theme-change', onChange);
 }

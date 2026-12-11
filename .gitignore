@@ -37,3 +37,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private local documents and isolated build/test artifacts
+/.data/
+/.next-test/
+/test-results/
+/playwright-report/
+
+# Local development builds and generated review artifacts
+/.next-local/
+/output/
+/exports/

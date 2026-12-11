@@ -10,6 +10,10 @@ import { eq } from 'drizzle-orm';
 const email = process.argv[2] ?? 'admin@robust.local';
 const password = process.argv[3] ?? 'changeme';
 
+if (process.env.DEPLOYMENT_ENV === 'pilot' || process.env.AUTH_MODE === 'entra') throw new Error('Demo/password seeding is disabled for the pilot');
+const seedTarget = new URL(process.env.DATABASE_URL ?? 'postgresql://invalid/');
+if (!['localhost', '127.0.0.1', '::1'].includes(seedTarget.hostname) || !seedTarget.pathname.slice(1)) throw new Error('Demo/password seeds only run against a local development database');
+
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool);
 

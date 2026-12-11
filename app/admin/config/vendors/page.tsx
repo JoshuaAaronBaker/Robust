@@ -7,7 +7,7 @@ import { createVendor, updateVendor } from '@/lib/actions/catalog';
 
 export default async function VendorsPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const list = await db.select().from(vendors).orderBy(asc(vendors.name));
 

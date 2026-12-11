@@ -2,6 +2,7 @@ import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { projectTypes } from '@/lib/db/schema';
 import { redirect } from 'next/navigation';
+import { NON_BILLABLE_SERVICE_CATEGORIES, nonBillableServices } from '@/lib/jobs/non-billable';
 import {
   createProjectType,
   updateProjectType,
@@ -10,13 +11,13 @@ import {
 
 export default async function ProjectTypesPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const types = await db.select().from(projectTypes).orderBy(projectTypes.name);
 
   return (
     <main className="mx-auto max-w-3xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">Project Types</h1>
+      <h1 className="mb-1 mt-2 text-2xl font-bold">Project Categories</h1>
       <p className="mb-6 text-sm text-muted-foreground">
         The technical axis — e.g. MATV, PA, Conference Room, Digital Signage.
       </p>
@@ -39,6 +40,7 @@ export default async function ProjectTypesPage() {
                     Save
                   </button>
                 </form>
+                <p className="mt-2 text-xs text-muted-foreground">All non-billable service categories below are available, including User error.</p>
               </td>
               <td className="py-2 pr-4">
                 <span className={t.isActive ? 'text-green-600' : 'text-muted-foreground'}>
@@ -57,7 +59,7 @@ export default async function ProjectTypesPage() {
         </tbody>
       </table>
 
-      <h2 className="mb-4 mt-10 text-xl font-semibold">Add project type</h2>
+      <h2 className="mb-4 mt-10 text-xl font-semibold">Add project category</h2>
       <form action={createProjectType} className="flex max-w-md items-center gap-3">
         <input
           name="name"
@@ -69,6 +71,16 @@ export default async function ProjectTypesPage() {
           Add
         </button>
       </form>
+      <section className="mt-10">
+        <h2 className="mb-2 text-xl font-semibold">Non-billable service categories</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Used when creating a non-billable ticket. These describe the service, independently of the technical Project Category. Customer support, User error, and Incidents not RAVE related are available in every group.</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {NON_BILLABLE_SERVICE_CATEGORIES.map(category => <section key={category.value} className="rounded-lg border p-4">
+            <h3 className="mb-3 font-semibold">{category.label}</h3>
+            <ul className="list-disc space-y-2 pl-4 text-sm text-muted-foreground">{nonBillableServices(category.value).map(service => <li key={service.value}>{service.label}</li>)}</ul>
+          </section>)}
+        </div>
+      </section>
     </main>
   );
 }

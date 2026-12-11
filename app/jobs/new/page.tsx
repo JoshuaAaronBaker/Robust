@@ -1,173 +1,32 @@
+
+import Link from 'next/link';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
-import {
-  clientCategories,
-  clients,
-  productionTypes,
-  projectTypes,
-  users,
-} from '@/lib/db/schema';
-import { asc, eq } from 'drizzle-orm';
+import { clientCategories, clients } from '@/lib/db/schema';
+import { and, asc, eq } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { createJob } from '@/lib/actions/jobs';
+import { JobIntakeForm } from '@/components/job-intake-form';
 
-export default async function NewJobPage() {
+export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const session = await auth();
   const role = session?.user?.role;
-  // Intake is Admin/PM only (workflow stage 1).
-  if (!session?.user || (role !== 'admin' && role !== 'project_manager')) redirect('/jobs');
+  if (!session?.user?.isActive || !['admin', 'project_manager', 'employee'].includes(role ?? '')) redirect('/jobs');
+  const employee = role === 'employee';
+  if (employee) redirect('/jobs/new/service');
+  if ((await searchParams).type !== 'project') return <main className="mx-auto max-w-4xl p-4 sm:p-8"><Link href="/jobs" className="text-sm text-muted-foreground">← Jobs</Link><h1 className="mt-6 text-3xl font-semibold tracking-tight">What kind of work?</h1><p className="mb-8 mt-2 text-muted-foreground">Choose a starting point. We’ll guide you through the details.</p><div className="grid gap-4 sm:grid-cols-2"><Link href="/jobs/new?type=project" className="workspace-card p-6 transition-colors hover:border-primary"><span className="text-xs font-semibold uppercase tracking-wide text-primary">Billable</span><h2 className="mt-3 text-xl font-semibold">New project →</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Work that needs a worksheet, client proposal, approvals, and invoicing.</p></Link><Link href="/jobs/new/service" className="workspace-card p-6 transition-colors hover:border-primary"><span className="text-xs font-semibold uppercase tracking-wide text-primary">Non-billable</span><h2 className="mt-3 text-xl font-semibold">Service or CIP →</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Maintenance, warranty, or contractual work. Track actual hours and materials.</p></Link></div></main>;
 
-  const [clientList, categories, projTypes, prodTypes, staff] = await Promise.all([
-    db.select().from(clients).orderBy(asc(clients.name)),
-    db
-      .select()
-      .from(clientCategories)
-      .where(eq(clientCategories.isActive, true))
-      .orderBy(asc(clientCategories.name)),
-    db
-      .select()
-      .from(projectTypes)
-      .where(eq(projectTypes.isActive, true))
-      .orderBy(asc(projectTypes.name)),
-    db
-      .select()
-      .from(productionTypes)
-      .where(eq(productionTypes.isActive, true))
-      .orderBy(asc(productionTypes.name)),
-    db
-      .select({ id: users.id, name: users.name, email: users.email })
-      .from(users)
-      .where(eq(users.isActive, true))
-      .orderBy(asc(users.name)),
+
+  const [clientList, categories] = await Promise.all([
+    db.select({ id: clients.id, name: clients.name, defaultCategoryId: clients.defaultCategoryId }).from(clients).orderBy(asc(clients.name)),
+    db.select().from(clientCategories).where(and(eq(clientCategories.isActive, true), eq(clientCategories.isBillable, true))).orderBy(asc(clientCategories.name)),
   ]);
 
-  const userLabel = (u: { name: string | null; email: string }) => u.name ?? u.email;
-
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="mb-1 mt-2 text-2xl font-bold">New Job</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        Capture the incoming ticket. The Client Category sets whether this Job is billable.
-      </p>
-
-      <form action={createJob} className="grid gap-6">
-        {/* Client */}
-        <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-semibold">Client</legend>
-          <select name="clientId" className="rounded border px-3 py-2 text-sm" defaultValue="">
-            <option value="">— New client (enter name below) —</option>
-            {clientList.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <input
-            name="newClientName"
-            placeholder="New client name"
-            className="rounded border px-3 py-2 text-sm"
-          />
-        </fieldset>
-
-        {/* Contact */}
-        <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-semibold">Contact</legend>
-          <div className="grid grid-cols-2 gap-2">
-            <input name="contactName" placeholder="Contact name" className="rounded border px-3 py-2 text-sm" />
-            <input
-              name="contactDepartment"
-              placeholder="Department"
-              className="rounded border px-3 py-2 text-sm"
-            />
-            <input name="contactPhone" placeholder="Phone" className="rounded border px-3 py-2 text-sm" />
-            <input
-              name="contactEmail"
-              type="email"
-              placeholder="Email"
-              className="rounded border px-3 py-2 text-sm"
-            />
-          </div>
-          <textarea name="notes" placeholder="Notes" rows={3} className="rounded border px-3 py-2 text-sm" />
-        </fieldset>
-
-        {/* Classification */}
-        <fieldset className="grid gap-3">
-          <legend className="mb-1 text-sm font-semibold">Classification</legend>
-          <label className="grid gap-1 text-sm">
-            Client Category <span className="text-red-500">*</span>
-            <select name="categoryId" required className="rounded border px-3 py-2" defaultValue="">
-              <option value="" disabled>
-                Select a category…
-              </option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.isBillable ? '(billable)' : '(non-billable)'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            Project Type <span className="text-red-500">*</span>
-            <select name="projectTypeId" required className="rounded border px-3 py-2" defaultValue="">
-              <option value="" disabled>
-                Select a project type…
-              </option>
-              {projTypes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            Production Type <span className="text-muted-foreground">(optional)</span>
-            <select name="productionTypeId" className="rounded border px-3 py-2" defaultValue="">
-              <option value="">— None —</option>
-              {prodTypes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </fieldset>
-
-        {/* Assignment */}
-        <fieldset className="grid gap-3">
-          <legend className="mb-1 text-sm font-semibold">Assignment</legend>
-          <label className="grid gap-1 text-sm">
-            Responsible VP
-            <select name="vpId" className="rounded border px-3 py-2" defaultValue="">
-              <option value="">— Unassigned —</option>
-              {staff.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {userLabel(u)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            Project Manager
-            <select name="pmId" className="rounded border px-3 py-2" defaultValue="">
-              <option value="">— Unassigned —</option>
-              {staff.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {userLabel(u)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </fieldset>
-
-        <div>
-          <button
-            type="submit"
-            className="rounded bg-primary px-5 py-2 text-sm text-white hover:bg-primary/90"
-          >
-            Create Job
-          </button>
-        </div>
-      </form>
+    <main className="mx-auto max-w-3xl p-4 sm:p-8">
+      <Link href="/jobs" className="text-sm text-muted-foreground hover:text-foreground">← Jobs</Link>
+      <h1 className="mb-2 mt-4 text-2xl font-bold">New billable job</h1>
+      <p className="mb-6 text-sm text-muted-foreground">Capture a billable request for Admin intake and assignment.</p>
+      <JobIntakeForm clients={clientList} categories={categories} />
     </main>
   );
 }

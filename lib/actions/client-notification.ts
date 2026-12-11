@@ -1,26 +1,30 @@
 'use server';
+import { requireProjectJob } from '@/lib/jobs/project-guard';
 
 import { db } from '@/lib/db';
 import {
-  clientCategories,
-  emailMessages,
+  proposalSnapshots,
   jobs,
   proposals,
   stageOptions,
   stageRecords,
   stageRecordSelections,
+  users,
+  notifications,
+  jobActivity,
 } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireJobAccess } from '@/lib/access/jobs';
 import { revalidatePath } from 'next/cache';
-import { getMailer } from '@/lib/email/mailer';
+import { deliverDocument } from '@/lib/email/delivery';
 import { getProposalForJob } from '@/lib/proposals/queries';
-import { renderProposalPdf } from '@/lib/proposals/proposal-pdf';
 import {
   RECORD_CLIENT_RESPONSE_STAGE,
   isAcceptedResponse,
 } from '@/lib/workflow/client-response';
+import { requireCompletedReview } from '@/lib/approvals/guards';
 import { saveUpload } from '@/lib/storage/uploads';
+import type { JobFormState } from '@/lib/jobs/form-state';
 
 /**
  * The Client Action phase (workflow stages 14–16, ADR 0002/0011). After the
@@ -39,14 +43,14 @@ import { saveUpload } from '@/lib/storage/uploads';
 const NOTIFY_CLIENT_STAGE = 'notify_client';
 const RECEIVE_FROM_CLIENT_STAGE = 'receive_from_client';
 
+export async function notifyClientForm(jobId: string): Promise<JobFormState> {
+  try { await notifyClient(jobId); return {}; }
+  catch (error) { return { error: error instanceof Error ? error.message : 'Unable to send proposal' }; }
+}
+
 /** PM/Admin guard — the Client Action stages are the PM's (Admin included) work. */
-async function requirePm() {
-  const session = await auth();
-  const role = session?.user?.role;
-  if (!session?.user || (role !== 'admin' && role !== 'project_manager')) {
-    throw new Error('Forbidden');
-  }
-  return session.user;
+async function requirePm(jobId: string) {
+  return (await requireJobAccess(jobId, 'edit')).user;
 }
 
 function clientPath(jobId: string) {
@@ -78,7 +82,8 @@ async function stampStage(
  * `email_messages` audit row and date-stamps stage 14.
  */
 export async function notifyClient(jobId: string) {
-  const user = await requirePm();
+  await requireProjectJob(jobId);
+  const user = await requirePm(jobId);
 
   const proposal = await getProposalForJob(jobId);
   if (!proposal) throw new Error('There is no Proposal to send');
@@ -86,30 +91,24 @@ export async function notifyClient(jobId: string) {
     throw new Error('Approve and send the Proposal before notifying the Client');
   }
 
+  await db.transaction(tx => requireCompletedReview(tx, jobId));
+
   const to = proposal.job.contactEmail?.trim();
   if (!to) throw new Error('This Job has no Client contact email');
 
   const clientName = proposal.job.client?.name ?? 'Client';
-  const pdf = await renderProposalPdf(proposal);
+  const snapshot = await db.query.proposalSnapshots.findFirst({ where: eq(proposalSnapshots.jobId, jobId) });
+  if (!snapshot) throw new Error('Release the approved proposal before emailing');
   const subject = `Proposal for ${clientName}`;
-
-  await getMailer().send({
-    to,
-    subject,
-    text:
-      `Dear ${proposal.job.contactName ?? clientName},\n\n` +
-      'Please find your proposal attached. Review, sign, and return it at your ' +
-      'convenience to approve the work.\n\nThank you,\nRobust',
-    attachments: [{ filename: 'proposal.pdf', content: pdf, contentType: 'application/pdf' }],
-  });
+  await deliverDocument(jobId, snapshot.documentId, user.id, to, subject);
 
   await db.transaction(async (tx) => {
-    await tx.insert(emailMessages).values({ toAddress: to, subject, jobId });
     await stampStage(tx, NOTIFY_CLIENT_STAGE, jobId, user.id);
   });
 
-  revalidatePath(clientPath(jobId));
+  revalidatePath(`/jobs/${jobId}`, 'layout');
   revalidatePath('/jobs');
+  revalidatePath('/');
 }
 
 /* ------------------------------------------------------------------ */
@@ -122,19 +121,21 @@ export async function notifyClient(jobId: string) {
  * Proposal — that is the explicit "Accepted/signed" response in stage 16.
  */
 export async function uploadSignedProposal(jobId: string, formData: FormData) {
-  const user = await requirePm();
+  await requireProjectJob(jobId);
+  const user = await requirePm(jobId);
 
   const file = formData.get('document');
   if (!(file instanceof File) || file.size === 0) {
     throw new Error('Choose the signed Proposal document to upload');
   }
 
-  const proposal = await db.query.proposals.findFirst({ where: eq(proposals.jobId, jobId) });
-  if (!proposal) throw new Error('There is no Proposal for this Job');
-
-  const url = await saveUpload(`proposals/${jobId}`, file);
-
   await db.transaction(async (tx) => {
+    const [lockedJob] = await tx.select().from(jobs).where(eq(jobs.id, jobId)).for('update');
+    if (!lockedJob || ['cancelled','closed','paid'].includes(lockedJob.status)) throw new Error('This job is closed');
+    const proposal = await tx.query.proposals.findFirst({ where: eq(proposals.jobId, jobId) });
+    if (!proposal) throw new Error('There is no Proposal for this Job');
+    if (proposal.status !== 'sent') throw new Error('Only a released, unsigned proposal can receive a signed document');
+    const url = await saveUpload(`proposals/${jobId}`, file, tx);
     await tx
       .update(proposals)
       .set({ signedDocumentUrl: url, updatedAt: new Date() })
@@ -153,27 +154,30 @@ export async function uploadSignedProposal(jobId: string, formData: FormData) {
  * Record the Client's decision from the stage-16 dropdown and date-stamp the
  * stage. When the chosen response is "Accepted/signed" (ADR 0004), the Proposal
  * is signed (`signedAt` set, status → `signed`) and the Job is released into its
- * work phase: billable Jobs move to `awaiting_deposit` (the deposit gate, ADR
- * 0005), non-billable Jobs skip straight to `in_progress`. Any other response is
+ * work phase: billable Jobs move to `awaiting_client_po` (Client PO confirmation, ADR 0017), non-billable Jobs also await explicit work authorization. Any other response is
  * stamped without advancing the Job.
  */
 export async function recordClientResponse(jobId: string, formData: FormData) {
-  const user = await requirePm();
+  await requireProjectJob(jobId);
+  const user = await requirePm(jobId);
 
   const optionId = (formData.get('optionId') as string | null)?.trim();
   if (!optionId) throw new Error('Select the Client response');
 
   await db.transaction(async (tx) => {
+    const [lockedJob] = await tx.select().from(jobs).where(eq(jobs.id, jobId)).for('update');
+    if (!lockedJob || ['cancelled','closed','paid'].includes(lockedJob.status)) throw new Error('This job is closed');
     const option = await tx.query.stageOptions.findFirst({
       where: and(
         eq(stageOptions.id, optionId),
         eq(stageOptions.stageKey, RECORD_CLIENT_RESPONSE_STAGE),
       ),
     });
-    if (!option) throw new Error('That is not a valid Client response');
+    if (!option || !option.isActive) throw new Error('That is not a valid Client response');
 
     const proposal = await tx.query.proposals.findFirst({ where: eq(proposals.jobId, jobId) });
     if (!proposal) throw new Error('There is no Proposal for this Job');
+    if (proposal.status === 'draft') throw new Error('Complete all four approvals and release the Proposal before recording a client response');
 
     const record = await stampStage(tx, RECORD_CLIENT_RESPONSE_STAGE, jobId, user.id);
     await tx.insert(stageRecordSelections).values({ stageRecordId: record.id, optionId });
@@ -182,6 +186,7 @@ export async function recordClientResponse(jobId: string, formData: FormData) {
 
     // Accepted/signed: sign the Proposal and release the Job to its work phase.
     if (proposal.status === 'signed') throw new Error('This Proposal is already signed');
+    if (!proposal.signedDocumentUrl) throw new Error('Upload the signed proposal before accepting it');
 
     const now = new Date();
     await tx
@@ -195,17 +200,15 @@ export async function recordClientResponse(jobId: string, formData: FormData) {
     });
     if (!job) throw new Error('Job not found');
 
-    const category = await tx.query.clientCategories.findFirst({
-      where: eq(clientCategories.id, job.categoryId),
-      columns: { isBillable: true },
-    });
-    // Billable Jobs must clear the deposit gate first (ADR 0005); non-billable
-    // Jobs skip it and begin work immediately.
-    const nextStatus = category?.isBillable ? 'awaiting_deposit' : 'in_progress';
+    const nextStatus = 'awaiting_client_po';
 
     await tx.update(jobs).set({ status: nextStatus, updatedAt: now }).where(eq(jobs.id, jobId));
+    await tx.insert(jobActivity).values({ jobId, actorId: user.id, event: 'client_accepted', detail: 'Client acceptance recorded against the released proposal and signed document.' });
+    const finance = await tx.select({ id: users.id }).from(users).where(and(eq(users.isActive, true), eq(users.isFinance, true)));
+    if (finance.length) await tx.insert(notifications).values(finance.map(person => ({ jobId, userId: person.id, message: 'Client approval recorded. Review vendor purchase orders and Client PO requirements.' })));
   });
 
-  revalidatePath(clientPath(jobId));
+  revalidatePath(`/jobs/${jobId}`, 'layout');
   revalidatePath('/jobs');
+  revalidatePath('/');
 }

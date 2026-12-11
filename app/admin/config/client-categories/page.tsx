@@ -10,7 +10,7 @@ import {
 
 export default async function ClientCategoriesPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const categories = await db
     .select()

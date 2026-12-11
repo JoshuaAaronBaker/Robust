@@ -13,7 +13,7 @@
  *                        keyed by `stage_key`.
  *   - 'category'       — Client Categories (own admin page; drives the billable
  *                        fork — ADR 0005).
- *   - 'projectType'    — Project Types (own admin page).
+ *   - 'projectType'    — Project Categories (own admin page).
  *   - 'productionType' — Production Types (own admin page).
  *   - 'users'          — a live User-picker (ADR 0006), not configurable here.
  *   - 'none'           — free fields, file upload, or derived data; no dropdown.

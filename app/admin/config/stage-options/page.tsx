@@ -12,7 +12,7 @@ import {
 
 export default async function StageOptionsPage() {
   const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') redirect('/');
+  if (!session?.user?.isActive || session.user.role !== 'admin') redirect('/');
 
   const allOptions = await db
     .select()

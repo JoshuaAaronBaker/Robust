@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 // revalidatePath (mirrors the other action tests). The session is mutated
 // per-test to exercise the assignment-based authority guard.
 const session: { user: Record<string, unknown> | null } = {
-  user: { id: 'unset', role: 'project_manager' },
+  user: { id: 'unset', role: 'project_manager', isActive: true },
 };
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => session) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -49,11 +49,11 @@ async function freshJob() {
 }
 
 beforeAll(async () => {
-  const [admin] = await db.insert(users).values({ email: `${TAG}-admin@x.com`, name: 'Admin', role: 'admin' }).returning();
+  const [admin] = await db.insert(users).values({ email: `${TAG}-admin@x.com`, name: 'Admin', role: 'admin', isActive: true }).returning();
   adminId = admin.id;
-  const [pm] = await db.insert(users).values({ email: `${TAG}-pm@x.com`, name: 'Owner PM', role: 'project_manager' }).returning();
+  const [pm] = await db.insert(users).values({ email: `${TAG}-pm@x.com`, name: 'Owner PM', role: 'project_manager', isActive: true }).returning();
   pmId = pm.id;
-  const [other] = await db.insert(users).values({ email: `${TAG}-pm2@x.com`, name: 'Other PM', role: 'project_manager' }).returning();
+  const [other] = await db.insert(users).values({ email: `${TAG}-pm2@x.com`, name: 'Other PM', role: 'project_manager', isActive: true }).returning();
   otherPmId = other.id;
 
   const [category] = await db.insert(clientCategories).values({ name: `${TAG} Cat`, isBillable: true }).returning();
@@ -70,7 +70,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  session.user = { id: pmId, role: 'project_manager' };
+  session.user = { id: pmId, role: 'project_manager', isActive: true };
   jobId = await freshJob();
 });
 
@@ -158,12 +158,12 @@ describe('Job stage tracking + Kanban position (issue #11)', () => {
   });
 
   it('forbids a PM who is not the Job’s assigned PM', async () => {
-    session.user = { id: otherPmId, role: 'project_manager' };
+    session.user = { id: otherPmId, role: 'project_manager', isActive: true };
     await expect(completeStage(jobId, 'incoming_job', new FormData())).rejects.toThrow(/forbidden/i);
   });
 
   it('lets an Admin act on any Job', async () => {
-    session.user = { id: adminId, role: 'admin' };
+    session.user = { id: adminId, role: 'admin', isActive: true };
     await completeStage(jobId, 'incoming_job', new FormData());
     const tracker = (await getStageTrackerForJob(jobId))!;
     expect(tracker.statuses.find((s) => s.stage.stageKey === 'incoming_job')!.completedBy?.id).toBe(adminId);
