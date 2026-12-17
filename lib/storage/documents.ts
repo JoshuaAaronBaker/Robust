@@ -6,10 +6,12 @@ import { DefaultAzureCredential } from '@azure/identity';
 import { db } from '@/lib/db';
 import { documents } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import { s3Enabled, putS3Bytes, getS3Bytes, deleteS3Bytes } from './s3';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const root = () => path.resolve(process.env.DOCUMENT_ROOT ?? '.data/documents');
 function container() {
+  if (s3Enabled()) return null;
   const url = process.env.AZURE_STORAGE_ACCOUNT_URL;
   if (!url) {
     if (process.env.DEPLOYMENT_ENV === 'pilot' || (process.env.NODE_ENV === 'production' && process.env.DEPLOYMENT_ENV !== 'test')) throw new Error('Private Azure document storage is not configured');
@@ -27,13 +29,15 @@ export async function storeDocument(jobId: string, kind: string, filename: strin
   const id = randomUUID();
   const storageKey = `${jobId}/${id}`;
   const blob = container();
-  if (blob) await blob.getBlockBlobClient(storageKey).uploadData(bytes, { blobHTTPHeaders: { blobContentType: contentType } });
+  if (s3Enabled()) await putS3Bytes(storageKey, bytes, contentType);
+  else if (blob) await blob.getBlockBlobClient(storageKey).uploadData(bytes, { blobHTTPHeaders: { blobContentType: contentType } });
   else { await mkdir(path.join(root(), jobId), { recursive: true }); await writeFile(path.join(root(), storageKey), bytes, { flag: 'wx', mode: 0o600 }); }
   try {
     const [doc] = await tx.insert(documents).values({ id, jobId, kind, filename: path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '-'), contentType, storageKey, sha256: createHash('sha256').update(bytes).digest('hex') }).returning();
     return doc;
   } catch (error) {
-    if (blob) await blob.deleteBlob(storageKey).catch(() => {});
+    if (s3Enabled()) await deleteS3Bytes(storageKey).catch(() => {});
+    else if (blob) await blob.deleteBlob(storageKey).catch(() => {});
     else await unlink(path.join(root(), storageKey)).catch(() => {});
     throw error;
   }
@@ -42,7 +46,7 @@ export async function readDocument(id: string) {
   const doc = await db.query.documents.findFirst({ where: eq(documents.id, id) });
   if (!doc) throw new Error('Document not found');
   const blob = container();
-  const bytes = blob ? await blob.getBlockBlobClient(doc.storageKey).downloadToBuffer() : await readFile(path.join(root(), doc.storageKey));
+  const bytes = s3Enabled() ? await getS3Bytes(doc.storageKey) : blob ? await blob.getBlockBlobClient(doc.storageKey).downloadToBuffer() : await readFile(path.join(root(), doc.storageKey));
   if (createHash('sha256').update(bytes).digest('hex') !== doc.sha256) throw new Error('Document integrity check failed');
   return { doc, bytes };
 }

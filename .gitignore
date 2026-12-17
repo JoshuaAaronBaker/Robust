@@ -48,3 +48,9 @@ next-env.d.ts
 /.next-local/
 /output/
 /exports/
+
+# AWS generated artifacts and environment-specific configuration
+/.next-aws/
+/.open-next/
+/.aws-build/
+/cdk.context.json

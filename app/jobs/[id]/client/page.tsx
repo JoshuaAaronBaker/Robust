@@ -1,3 +1,4 @@
+import { DocumentInput } from '@/components/document-input';
 import { ChoiceField } from '@/components/choice-field';
 import { DeliveryHistory } from '@/components/delivery-history';
 
@@ -134,12 +135,7 @@ function ReceiveFromClient({ action }: { action: ClientAction }) {
         </p>
       )}
       {proposal?.status !== 'signed' && <form action={uploadSignedProposal.bind(null, job.id)} className="flex items-center gap-2">
-        <input
-          name="document"
-          type="file"
-          required
-          className="text-sm file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm"
-        />
+        <DocumentInput jobId={job.id} kind="proposals" direct={process.env.DOCUMENT_STORAGE === 's3'} required />
         <button
           type="submit"
           className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"

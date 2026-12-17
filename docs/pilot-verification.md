@@ -1,5 +1,28 @@
 # Pilot implementation verification — 2026-12-07
 
+## December 16 follow-up: AWS pilot package
+
+The AWS deployment package and IT handoff are in [aws-pilot.md](aws-pilot.md).
+Local verification passed: 182 tests across 23 files, all six production-build
+Chromium scenarios, lint, TypeScript, the production Next.js build, the OpenNext
+Lambda build, and offline CDK template assertions. The Lambda artifact is 31.2 MB
+uncompressed. The production dependency audit reported zero vulnerabilities.
+The compiled Lambda handler also returned 403 for a missing origin secret and
+200 for the login page through a local Lambda streaming harness.
+
+New tests cover explicit Cognito identity linking and deactivation, signed upload
+scope/expiry, immutable S3 writes, origin rejection, and the real Drizzle Data API
+driver through a protocol test double backed by disposable PostgreSQL. All 11
+migrations applied through the operator; repeat execution and checksum rejection
+were verified. These local database checks used PostgreSQL 19; the GitHub workflow
+separately targets PostgreSQL 16. Development data was not seeded or migrated.
+
+This does **not** certify a live AWS deployment. Robust IT must verify real Aurora
+Data API transactions/resume behavior, Cognito invitations/login, S3 policies,
+CloudFront forms/uploads, SES delivery, alerts, and isolated Aurora/S3 recovery.
+No AWS resources were provisioned and no real client messages were sent. The AWS
+guide supersedes the Azure-specific hosting acceptance items below for this pilot.
+
 ## December 11 follow-up: combined client proposal
 
 Added job-specific proposal narrative and one PDF containing scope/terms, worksheet pricing, both discounts, tax/shipping, and acceptance. Additive migration `0010_combined-proposal.sql` was verified in an isolated database and applied to local development. 173 tests across 19 files and all five production-build browser scenarios passed, including editing narrative, preview/review visibility, review restart, and immutable release. Lint, TypeScript, production Webpack build, and diff checks passed. The three-page illustrative PDF was text-checked for sections and the $177 total and visually inspected page by page. No cloud deployment or client delivery was performed.

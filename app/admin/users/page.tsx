@@ -70,6 +70,7 @@ export default async function UsersPage() {
         </tbody>
       </table>
 
+      {process.env.AUTH_MODE === 'cognito' ? <section className="mt-10 rounded border p-4"><h2 className="font-semibold">Invite staff</h2><p className="mt-2 text-sm text-muted-foreground">Ask IT to send a staff sign-in invitation. Once invited, manage their role, capabilities and active status here.</p></section> : <>
       <h2 className="mb-4 mt-10 text-xl font-semibold">Create user</h2>
       <form action={createUser} className="grid max-w-sm gap-3">
         <input name="name" placeholder="Full name" className="rounded border px-3 py-2 text-sm" />
@@ -90,7 +91,7 @@ export default async function UsersPage() {
         <button type="submit" className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90">
           Create
         </button>
-      </form>
+      </form></>}
     </main>
   );
 }

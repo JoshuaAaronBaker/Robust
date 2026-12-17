@@ -1,0 +1,14 @@
+{
+  "robust": {
+    "name": "robust-pilot",
+    "domain": "pilot.example.com",
+    "hostedZoneId": "REPLACE_WITH_ROUTE53_ZONE_ID",
+    "hostedZoneName": "example.com",
+    "sender": "robust@example.com",
+    "alertEmail": "it@example.com",
+    "githubRepository": "JoshuaAaronBaker/Robust",
+    "maxAcu": 1,
+    "monthlyBudget": 50,
+    "postgresVersion": "16.11"
+  }
+}

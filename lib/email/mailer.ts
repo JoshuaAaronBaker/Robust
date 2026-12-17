@@ -1,4 +1,5 @@
 import nodemailer from 'smtp-mailer';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 
 /**
  * Outbound email via configurable SMTP (ADR 0010/0011). Clients have no login —
@@ -36,6 +37,22 @@ export interface Mailer {
 const DEFAULT_FROM = 'Robust <no-reply@robust.local>';
 
 function buildEnvMailer(): Mailer {
+  if (process.env.EMAIL_PROVIDER === 'ses') {
+    const from = process.env.SES_FROM;
+    if (!from) throw new Error('SES sender is not configured. No message was sent.');
+    // Do not let SDK retries duplicate a delivery whose outcome is unknown.
+    const client = new SESv2Client({ maxAttempts: 1 });
+    return { async send(email) {
+      await client.send(new SendEmailCommand({
+        FromEmailAddress: from, Destination: { ToAddresses: [email.to] },
+        Content: { Simple: {
+          Subject: { Data: email.subject, Charset: 'UTF-8' },
+          Body: { Text: { Data: email.text ?? '', Charset: 'UTF-8' }, ...(email.html ? { Html: { Data: email.html, Charset: 'UTF-8' } } : {}) },
+          Attachments: email.attachments?.map(file => ({ RawContent: file.content, FileName: file.filename, ContentType: file.contentType, ContentDisposition: 'ATTACHMENT', ContentTransferEncoding: 'BASE64' })),
+        } },
+      }));
+    } };
+  }
   const host = process.env.SMTP_HOST;
   if (!host) throw new Error('Outgoing email is not configured. No message was sent.');
   const from = process.env.SMTP_FROM ?? DEFAULT_FROM;

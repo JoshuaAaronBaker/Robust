@@ -10,3 +10,7 @@ test-results
 playwright-report
 .agents
 npm-debug.log*
+
+.open-next
+.aws-build
+cdk.context.json

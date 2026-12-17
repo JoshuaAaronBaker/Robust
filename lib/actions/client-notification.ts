@@ -23,7 +23,7 @@ import {
   isAcceptedResponse,
 } from '@/lib/workflow/client-response';
 import { requireCompletedReview } from '@/lib/approvals/guards';
-import { saveUpload } from '@/lib/storage/uploads';
+import { saveUpload, resolveUploadedFile } from '@/lib/storage/uploads';
 import type { JobFormState } from '@/lib/jobs/form-state';
 
 /**
@@ -124,7 +124,7 @@ export async function uploadSignedProposal(jobId: string, formData: FormData) {
   await requireProjectJob(jobId);
   const user = await requirePm(jobId);
 
-  const file = formData.get('document');
+  const file = await resolveUploadedFile(formData, jobId, 'proposals', user.id);
   if (!(file instanceof File) || file.size === 0) {
     throw new Error('Choose the signed Proposal document to upload');
   }

@@ -1,0 +1,36 @@
+name: Deploy AWS pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robust-aws-pilot-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/verify.yml
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: aws-pilot
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run aws:build
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Read approved environment configuration
+        env:
+          AWS_PILOT_CONTEXT: ${{ vars.AWS_PILOT_CONTEXT }}
+        run: node -e 'const fs=require("node:fs");const c=JSON.parse(process.env.AWS_PILOT_CONTEXT);if(!c.robust)throw Error("Missing robust context");fs.writeFileSync("cdk.context.json",JSON.stringify(c));'
+      - run: npm run aws:deploy

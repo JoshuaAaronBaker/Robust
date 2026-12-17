@@ -1,0 +1,7 @@
+{
+  "app": "node --import tsx infra/aws/app.ts",
+  "output": ".aws-build/cdk.out",
+  "context": {
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
+  }
+}

@@ -16,6 +16,7 @@ async function requireAdmin() {
 
 export async function createUser(formData: FormData) {
   await requireAdmin();
+  if (process.env.AUTH_MODE === 'cognito') throw new Error('Ask IT to invite this staff member through the AWS pilot invitation tool.');
 
   const email = formData.get('email') as string;
   const name = formData.get('name') as string;

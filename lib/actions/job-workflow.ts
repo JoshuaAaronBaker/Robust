@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { clientPoSatisfied } from '@/lib/jobs/workflow';
 import type { JobFormState } from '@/lib/jobs/form-state';
-import { saveUpload } from '@/lib/storage/uploads';
+import { saveUpload, resolveUploadedFile } from '@/lib/storage/uploads';
 import { withEditableEstimate } from '@/lib/approvals/guards';
 
 async function actor(jobId: string, finance = false) {
@@ -80,7 +80,7 @@ export async function saveClientPo(jobId: string, _state: JobFormState, form: Fo
     if (!['intake', 'estimating', 'pending_approval', 'approved', 'awaiting_deposit', 'awaiting_client_po'].includes(job.status)) throw new Error('The Client PO is locked after work is authorized');
     if (value(form, 'expectedVersion') !== job.updatedAt.toISOString()) throw new Error('The job changed. Refresh before saving the Client PO');
     let url = job.clientPoDocumentUrl;
-    const file = form.get('document');
+    const file = await resolveUploadedFile(form, jobId, 'client-pos', user.id);
     if (file instanceof File && file.size > 0) {
       if (file.size > 10 * 1024 * 1024 || !['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) throw new Error('Upload a PDF, PNG, or JPEG no larger than 10 MB');
       const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());

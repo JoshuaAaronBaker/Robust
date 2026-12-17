@@ -6,13 +6,14 @@ client proposals, purchasing, installation, invoicing and payment. It also track
 non-billable service tickets and CIP contractual work, including allotted hours,
 actual labor and materials.
 
-**Start here:** follow the local setup below to evaluate the application on your
+**AWS testing:** Robust IT should follow the [AWS pilot deployment guide](docs/aws-pilot.md). It covers infrastructure, staff invitations, release checks and recovery.
+
+**Local testing:** follow the local setup below to evaluate the application on your
 computer. For a shared environment, read [Hosting the application](#hosting-the-application)
 and the [hosting evaluation for Robust IT](docs/hosting-evaluation.md).
 
 The GitHub repository contains source code and documentation. It does not include
-an existing database, uploaded documents, or a running website. Hosting has not
-been selected; Azure is the currently implemented deployment option.
+an existing database, uploaded documents, or a running website. The selected pilot target is AWS; Robust IT deploys it into its own account.
 
 ## Technologies used
 
@@ -22,12 +23,12 @@ been selected; Azure is the currently implemented deployment option.
 | Application | **Next.js 16**, **React 19**, and **TypeScript**; server-rendered pages, server actions and API routes. |
 | Interface | **Tailwind CSS 3** and reusable React components. |
 | Database | **PostgreSQL 16** in the development/CI setup; **Drizzle ORM** and versioned SQL migrations. |
-| Authentication | **Auth.js / NextAuth v5 beta**; password login for local development and Microsoft Entra ID for the pilot. Roles and assignments are enforced by the app. |
-| Documents | **React PDF** generates proposals, purchase orders and invoices. Local development stores documents on disk; production currently requires private **Azure Blob Storage**. |
-| Email | **Nodemailer**, installed under the `smtp-mailer` alias, sends through a configured SMTP service. |
-| Packaging | **Docker**, using Next.js standalone output; the application container listens on port 3000. |
+| Authentication | **Auth.js / NextAuth v5 beta**; password login for local development and Cognito for the AWS pilot and Microsoft Entra ID for the existing Azure option. Roles and assignments are enforced by the app. |
+| Documents | **React PDF** generates proposals, purchase orders and invoices. Local development stores documents on disk; AWS uses private **S3** with direct uploads; the existing Azure option uses **Blob Storage**. |
+| Email | **Nodemailer**, installed under the `smtp-mailer` alias, supports SMTP locally/Azure; the AWS pilot uses the **SES API**. |
+| Packaging | **OpenNext** packages the AWS Lambda app; **Docker** remains available for container hosting. |
 | Checks | **ESLint**, **TypeScript**, **Vitest** database tests and **Playwright** browser tests. |
-| Existing deployment tooling | **GitLab CI** and **Azure Bicep**. GitHub Actions has not been configured. |
+| Existing deployment tooling | **GitHub Actions**, **AWS CDK (TypeScript)** and a protected manual AWS release. Existing GitLab CI/Azure Bicep files remain available. |
 
 See [package.json](package.json) for dependency ranges and scripts.
 [package-lock.json](package-lock.json) records the resolved versions used by `npm ci`.
@@ -268,7 +269,7 @@ or a divergent branch, resolve those before updating rather than forcing a reset
 | Missing tables or health returns 503 | Apply migrations using the same `.env.local` as the application. |
 | Login fails | Confirm the seed completed, use the matching credentials, and keep local `AUTH_MODE=password` and `DEPLOYMENT_ENV=development`. Existing accounts are not reset by seeding. |
 | An approval is blocked | Configure four distinct active reviewer accounts before submitting; also verify job assignments and roles. |
-| Private Azure storage is not configured | You are running production mode without its required storage. Use `npm run dev` for local evaluation; see hosted setup below for production. |
+| Private storage is not configured | You are running production mode without its required storage. Use `npm run dev` for local evaluation; see hosted setup below for production. |
 | Email delivery fails | Configure SMTP and an approved sender; missing configuration never counts as a successful send. |
 | Port 3000 is occupied | Stop the other app before starting Robust. Keep the running URL and `AUTH_URL` consistent. |
 
@@ -278,47 +279,25 @@ A hosted installation needs a Node/container server, PostgreSQL, durable private
 storage, staff authentication, SMTP, HTTPS, monitoring and backups. **GitHub Pages
 or a static website host cannot run this application.**
 
-The server and database are portable, but the current production implementation
-has Azure dependencies. Production document storage requires Azure Blob Storage;
-`DEPLOYMENT_ENV=pilot` also requires Microsoft Entra sign-in and validates the
-pilot configuration at startup. Local disk storage and demo login are not a
-ready-made hosted alternative. Do not use test mode to bypass these requirements.
+The AWS pilot uses CloudFront/Lambda, Aurora PostgreSQL Serverless v2 through the
+Data API, private S3 documents, invitation-only Cognito sign-in and SES email.
+See the [AWS pilot guide](docs/aws-pilot.md) for prerequisites and exact commands.
+IT supplies an AWS account/role, a Route 53 hosted zone, pilot hostname, sender
+and operations contact. The initial package deploys in us-east-1.
 
-IT and the developer should complete these steps for the selected host:
+The release runs database migrations before deploying the application. Pilot
+staff receive invitations; local demo accounts and seeds must not be used in
+the hosted environment. Cloud verification and recovery rehearsal remain
+required before operational use.
 
-1. Provision separate pilot database/storage and application resources; keep
-   development and automated tests isolated from pilot business data.
-2. Configure a domain, HTTPS, protected environment settings and an approved
-   staff sign-in provider. For the current pilot, provision Entra identity links
-   using `scripts/provision-pilot-user.mjs` as described in the runbook.
-3. Configure private document storage and SMTP. A non-Azure storage choice needs
-   an implementation change plus document-access and recovery checks.
-4. Build versioned application and migration images from the reviewed commit.
-5. Apply migrations once with the release database configuration, then start the
-   application container on port 3000 behind HTTPS. Do not seed demo data.
-6. Verify all roles, workflow completion, document persistence, email delivery,
-   backup restoration and rollback before allowing operational use.
+GitHub Actions runs automated checks on pushes/PRs. **Deploy AWS pilot** is a
+manual workflow with a protected `aws-pilot` environment; pushing code does not
+automatically update the pilot. No AWS account has been deployed by publishing
+this repository.
 
-The repository supplies separate Docker build targets:
-
-```sh
-docker build --target runner -t robust:review .
-docker build --target migrator -t robust-migrate:review .
-```
-
-These commands build images only. IT must supply the runtime environment,
-networking and service access. The migrator runs `scripts/migrate.mjs`;
-application startup does not automatically migrate the database. Use immutable
-release identifiers rather than the illustrative `review` tag for deployments.
-
-The full current Azure instructions are in the
-[Azure pilot and recovery runbook](docs/azure-pilot.md). For another host, use the
-[hosting evaluation guide](docs/hosting-evaluation.md) to identify required changes.
-The supplied Compose file is for local development, not a production deployment.
-
-The existing `.gitlab-ci.yml` defines verification and Azure release jobs.
-**GitHub does not run that pipeline.** GitHub Actions or equivalent release
-checks must be configured before using GitHub as the deployment system.
+The existing [Azure runbook](docs/azure-pilot.md) and Dockerfile remain available
+for that alternative deployment. The supplied Compose file is for local
+development, not a production setup.
 
 ## Development checks
 
@@ -351,6 +330,7 @@ replace a recovery rehearsal on the selected hosting platform.
 
 ## Further documentation
 
+- [AWS pilot deployment and testing](docs/aws-pilot.md)
 - [Hosting evaluation for Robust IT](docs/hosting-evaluation.md)
 - [Staff quick start](docs/quick-start.md)
 - [Daily workflow](docs/workflow.md)

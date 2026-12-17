@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth';
 import MicrosoftEntraID from 'next-auth/providers/microsoft-entra-id';
 import Credentials from 'next-auth/providers/credentials';
+import Cognito from 'next-auth/providers/cognito';
 import { compare } from 'bcryptjs';
 import { db } from './db';
 import { users, identityLinks } from './db/schema';
@@ -13,6 +14,13 @@ import { authConfig } from './auth.config';
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
+    ...(process.env.AUTH_MODE === 'cognito' ? [Cognito({
+      issuer: process.env.AUTH_COGNITO_ISSUER,
+      clientId: process.env.AUTH_COGNITO_ID,
+      client: { token_endpoint_auth_method: 'none' },
+      checks: ['pkce', 'state', 'nonce'],
+      authorization: { params: { scope: 'openid email profile' } },
+    })] : []),
     ...(process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER ? [MicrosoftEntraID({
       issuer: process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER,
       clientId: process.env.AUTH_MICROSOFT_ENTRA_ID_ID,
@@ -26,7 +34,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        if (process.env.DEPLOYMENT_ENV === 'pilot' || process.env.AUTH_MODE === 'entra') return null;
+        if (process.env.DEPLOYMENT_ENV === 'pilot' || ['entra', 'cognito'].includes(process.env.AUTH_MODE ?? '')) return null;
         if (!credentials?.email || !credentials?.password) return null;
 
         const [user] = await db
@@ -48,12 +56,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     async signIn({ user, account, profile }) {
-      if (account?.provider !== 'microsoft-entra-id') return process.env.DEPLOYMENT_ENV !== 'pilot' && process.env.AUTH_MODE !== 'entra';
-      const claims = profile as { tid?: string; oid?: string } | undefined;
-      const issuer = process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER;
-      if (!claims?.tid || !claims.oid || issuer !== `https://login.microsoftonline.com/${claims.tid}/v2.0`) return false;
+      const hosted = process.env.DEPLOYMENT_ENV === 'pilot' || ['entra', 'cognito'].includes(process.env.AUTH_MODE ?? '');
+      if (account?.provider === 'credentials') return !hosted;
+      const expected = process.env.AUTH_MODE === 'cognito' ? 'cognito' : 'microsoft-entra-id';
+      if (account?.provider !== expected) return false;
+      const claims = profile as { tid?: string; oid?: string; iss?: string; sub?: string; email_verified?: boolean } | undefined;
+      const cognito = expected === 'cognito';
+      const issuer = cognito ? process.env.AUTH_COGNITO_ISSUER : process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER;
+      const tenant = cognito ? claims?.iss : claims?.tid;
+      const subject = cognito ? claims?.sub : claims?.oid;
+      if (!tenant || !subject || !issuer) return false;
+      if (cognito ? (tenant !== issuer || claims?.email_verified !== true) : issuer !== `https://login.microsoftonline.com/${tenant}/v2.0`) return false;
+      // Explicit stable issuer/subject links; matching an email never grants access.
       const [link] = await db.select({ user: users }).from(identityLinks).innerJoin(users, eq(users.id, identityLinks.userId))
-        .where(and(eq(identityLinks.tenantId, claims.tid), eq(identityLinks.objectId, claims.oid), eq(users.isActive, true))).limit(1);
+        .where(and(eq(identityLinks.tenantId, tenant), eq(identityLinks.objectId, subject), eq(users.isActive, true))).limit(1);
       if (!link) return false;
       user.id = link.user.id;
       return true;
@@ -64,7 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     async session({ session, token }) {
-      if ((process.env.DEPLOYMENT_ENV === 'pilot' || process.env.AUTH_MODE === 'entra') && token.authProvider !== 'microsoft-entra-id') {
+      if ((process.env.DEPLOYMENT_ENV === 'pilot' || ['entra', 'cognito'].includes(process.env.AUTH_MODE ?? '')) && token.authProvider !== (process.env.AUTH_MODE === 'cognito' ? 'cognito' : 'microsoft-entra-id')) {
         session.user.isActive = false;
         return session;
       }

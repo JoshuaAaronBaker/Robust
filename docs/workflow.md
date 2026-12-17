@@ -176,3 +176,12 @@ Choices appear as cards or searchable selection windows throughout staff and
 administration screens. Secondary actions open from labeled task buttons instead
 of expanding long forms on the main page. See [Staff quick start](quick-start.md)
 for training, and the in-app Quick guide for a short reminder.
+
+## AWS pilot staff and documents
+
+IT invites approved staff using the private AWS operator described in
+[the pilot guide](aws-pilot.md). App admins manage their roles, capabilities and
+active status, then configure four distinct reviewer accounts before submission.
+AWS uploads go directly to a private staging location; the existing action checks
+job access/state and validates bytes before recording a separate immutable file.
+A completed upload is not an attachment until the user saves the form.

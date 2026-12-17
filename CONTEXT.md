@@ -278,3 +278,12 @@ separate financial access rules.
 ## Combined client proposal
 
 The client proposal is one PDF: job-specific project/labor scope, system details, timeline and terms, followed by worksheet pricing and client acceptance. PM/Admin edit optional narrative sections in the worksheet. Both discounts, tax and shipping appear separately; internal costs, profit and review notes stay internal. Narrative changes during corrections restart all four approvals. Released content and PDFs remain immutable. See [ADR 0024](docs/adr/0024-combined-client-proposal.md).
+
+## AWS pilot hosting
+
+The selected pilot deployment uses CloudFront/Lambda (OpenNext), Aurora PostgreSQL
+Serverless v2 via Data API, private S3 documents, invitation-only Cognito and SES.
+Local development retains PostgreSQL/password login/filesystem documents. See
+`docs/aws-pilot.md` and ADR 0025. For Cognito, `identity_links.tenant_id` stores
+the configured issuer URL and `object_id` stores the stable Cognito subject;
+Entra retains its existing tenant/object IDs. Email alone never links identities.

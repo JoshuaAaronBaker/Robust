@@ -1,0 +1,22 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { Writable } from 'node:stream';
+import { ReadableStream } from 'node:stream/web';
+import type { InternalEvent, InternalResult } from '@opennextjs/aws/types/open-next.js';
+import type { OpenNextHandler } from '@opennextjs/aws/types/overrides.js';
+vi.mock('@opennextjs/aws/overrides/wrappers/aws-lambda-streaming.js',()=>({default:{wrapper:async(handler:OpenNextHandler)=>handler}}));
+import wrapper from '../infra/aws/wrapper';
+afterEach(()=>vi.unstubAllEnvs());
+it('rejects origin bypass before application work and preserves the public host for Server Actions',async()=>{
+  vi.stubEnv('ROBUST_ORIGIN_SECRET','origin-test-secret');vi.stubEnv('AUTH_URL','https://pilot.example.com');
+  const response:InternalResult={type:'core',statusCode:200,headers:{},isBase64Encoded:false,body:new ReadableStream({start(c){c.close();}})};
+  const application=vi.fn(async()=>response);
+  const convert={name:'test',convertFrom:async(event:InternalEvent)=>event,convertTo:async()=>({})};
+  const handler=await wrapper.wrapper(application,convert);
+  let written='';const writeHeaders=vi.fn(()=>new Writable({write(chunk,_encoding,done){written+=chunk.toString();done();}}));
+  const event:InternalEvent={type:'core',method:'POST',rawPath:'/',url:'https://origin.lambda-url.us-east-1.on.aws/',headers:{host:'origin.lambda-url.us-east-1.on.aws'},query:{},cookies:{},remoteAddress:'127.0.0.1'};
+  expect((await handler(event,{streamCreator:{writeHeaders}})).statusCode).toBe(403);
+  expect(written).toBe('Forbidden');expect(application).not.toHaveBeenCalled();
+  event.headers['x-robust-origin']='origin-test-secret';
+  expect((await handler(event,{streamCreator:{writeHeaders}})).statusCode).toBe(200);
+  expect(event.headers.host).toBe('pilot.example.com');expect(event.headers['x-forwarded-host']).toBe('pilot.example.com');expect(event.headers['x-robust-origin']).toBeUndefined();
+});

@@ -11,15 +11,15 @@ import { FormField } from '@/components/ui/form-field';
 
 // `useSearchParams` opts the subtree into client-side rendering, so it must sit
 // under a Suspense boundary or the prerender bails out (Next.js CSR bailout).
-export default function Login({ microsoft }: { microsoft: boolean }) {
+export default function Login({ provider }: { provider: 'password' | 'microsoft-entra-id' | 'cognito' }) {
   return (
     <Suspense>
-      <LoginForm microsoft={microsoft} />
+      <LoginForm provider={provider} />
     </Suspense>
   );
 }
 
-function LoginForm({ microsoft }: { microsoft: boolean }) {
+function LoginForm({ provider }: { provider: 'password' | 'microsoft-entra-id' | 'cognito' }) {
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.get('callbackUrl') ?? '/';
@@ -55,7 +55,8 @@ function LoginForm({ microsoft }: { microsoft: boolean }) {
           <div className="mb-6 flex flex-col items-center text-center">
             <Brand size="lg" />
           </div>
-          {microsoft ? <Button className="w-full" onClick={() => signIn('microsoft-entra-id', { callbackUrl })}>Sign in with Microsoft</Button> : <form onSubmit={handleSubmit} className="space-y-4">
+          {params.get('error') && <p role="alert" className="mb-4 text-sm text-destructive">Sign-in was not completed. Use your invited staff account; contact your administrator if access has not been granted.</p>}
+          {provider !== 'password' ? <Button className="w-full" onClick={() => signIn(provider, { callbackUrl })}>{provider === 'cognito' ? 'Staff sign in' : 'Sign in with Microsoft'}</Button> : <form onSubmit={handleSubmit} className="space-y-4">
             <FormField label="Email" htmlFor="email">
               <Input
                 id="email"

@@ -49,3 +49,6 @@ export default async function RootLayout({
     </html>
   );
 }
+
+// Staff pages must always recheck identity, assignments and current business data.
+export const dynamic = 'force-dynamic';

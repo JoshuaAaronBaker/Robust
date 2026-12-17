@@ -1,3 +1,4 @@
+import { DocumentInput } from '@/components/document-input';
 import { ChoiceField } from '@/components/choice-field';
 import { jobIsBillable } from '@/lib/jobs/preparation';
 
@@ -28,7 +29,7 @@ export default async function ClientPoPage({ params: paramsPromise }: { params: 
         <fieldset disabled={!editable} className="grid gap-4">
           <div className="grid gap-1 text-sm">Does this job require a Client PO?<ChoiceField label="Does this job require a Client PO?" name="clientPoRequired" defaultValue={job.clientPoRequired === null ? 'undecided' : job.clientPoRequired ? 'yes' : 'no'} className="rounded border p-2"><option value="undecided">Not yet confirmed</option><option value="yes">Required</option><option value="no">Not required</option></ChoiceField></div>
           <label className="grid gap-1 text-sm">Client PO number<input name="clientPoNumber" defaultValue={job.clientPoNumber ?? ''} maxLength={200} className="rounded border p-2" /></label>
-          <label className="grid gap-1 text-sm">Client PO document (PDF or image, up to 10 MB)<input name="document" type="file" accept="application/pdf,image/png,image/jpeg" /></label>
+          <label className="grid gap-1 text-sm">Client PO document (PDF or image, up to 10 MB)<DocumentInput jobId={job.id} kind="client-pos" direct={process.env.DOCUMENT_STORAGE === 's3'} /></label>
         </fieldset>
         {job.clientPoDocumentUrl && <Link className="text-sm underline" href={job.clientPoDocumentUrl} target="_blank" rel="noreferrer">View recorded Client PO</Link>}
         {!editable && <p className="text-sm text-muted-foreground">Work has advanced. The recorded authorization is read-only.</p>}

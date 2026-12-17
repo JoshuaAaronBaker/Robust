@@ -1,84 +1,58 @@
-# Hosting evaluation for Robust IT
+# Hosting overview for Robust IT
 
-This repository contains the application source and its change history so Robust
-can evaluate hosting and maintenance. It is not a live demonstration, a database
-backup, or a completed production deployment. Hosting has not been selected.
+AWS is the selected pilot target. Use [the AWS pilot deployment and testing
+guide](aws-pilot.md) for the actual setup commands, staff invitations, release
+checks and recovery procedure. Publishing this repository does not deploy an
+account or transfer the developer's database/documents.
 
-## What the application does
+## Application and hosting requirements
 
-Robust / RAVE manages billable projects, non-billable service tickets, and CIP
-contract work. It includes employee assignments and assessments, worksheets,
-management reviews, client proposals, purchase orders, invoices and payments,
-and actual labor and material tracking. CIP work also tracks allotted hours.
+Robust / RAVE manages billable projects, non-billable service tickets and CIP
+contract work. The [staff guide](quick-start.md), [workflow](workflow.md) and
+[glossary](../CONTEXT.md) describe the business process.
 
-Start with the [staff guide](quick-start.md), [workflow](workflow.md), and
-[domain glossary](../CONTEXT.md) to review the business process.
-
-## Services the host must provide
-
-| Requirement | Current implementation |
+| Requirement | AWS pilot implementation |
 | --- | --- |
-| Application server | Node.js 24, Next.js 16 and React 19; a Dockerfile produces a standalone Linux container listening on port 3000. This requires a running server, not static website hosting. |
-| Database | PostgreSQL accessed through `DATABASE_URL`; local development and CI use PostgreSQL 16. Drizzle migrations are included. |
-| Private document storage | Uploaded PDFs/images and issued documents must persist across releases and be accessible only through authorized application downloads. Production currently uses Azure Blob Storage. |
-| Staff sign-in | Auth.js with Microsoft Entra ID for the pilot, explicitly linked to approved application users. Local password accounts are for development. |
-| Outgoing email | An SMTP service and an approved sender for explicit client document delivery. Missing configuration produces a failure. |
-| Operations | HTTPS/domain configuration, secret management, logs and alerts, database and document backups, retention, and a verified recovery process. |
-| Releases | Separate development, test and pilot resources; automated checks; a controlled migration step; versioned application releases and rollback procedures. |
+| Application | Node.js 24 / Next.js 16 / React 19, packaged with OpenNext for ARM64 Lambda. |
+| Web access | CloudFront, an ACM certificate and an existing Route 53 hosted zone. Staff pages are not cached. |
+| Database | Aurora PostgreSQL Serverless v2 via Drizzle's RDS Data API driver; minimum zero ACUs and a configurable capacity ceiling. |
+| Documents | Private versioned S3, direct browser uploads with user/job authorization, validated immutable copies and short-lived authorized downloads. |
+| Staff identity | Invitation-only Cognito, explicitly linked to approved active application accounts. |
+| Email | SES and an approved sender; visible failed/uncertain delivery outcomes. |
+| Deployment | AWS CDK and GitHub Actions with verification, a protected manual deployment, migrations before application release, and versioned source artifacts. |
+| Configuration | Secrets Manager for credentials/session secrets; SSM for non-secret inventory. |
+| Operations | Logs, alarms, budget notifications, database backup retention and document versioning. Live restore and rollback rehearsals remain acceptance requirements. |
 
-Actual capacity and cost depend on concurrent users, document volume, retention,
-availability requirements, and who operates the environment. No production load
-test or hosting capacity guarantee is implied by this repository.
+A small on-demand DynamoDB table supports Next.js tag revalidation. No NAT
+gateway, scheduled warmers or regular database health polling are included.
+The first package targets us-east-1; review regional requirements before deployment.
 
-## Portability and current Azure dependencies
+## Cost and availability
 
-The application server and PostgreSQL connection are portable. Azure-specific
-infrastructure is in `infra/azure/main.bicep`, with a runbook in
-[azure-pilot.md](azure-pilot.md). Another host needs these adaptations:
+Automatic pause reduces idle database compute costs; it does not eliminate
+storage, DNS or other charges. Database wake-up can delay the first request.
+Measure actual capacity, latency and monthly usage before choosing permanent
+limits. The default budget alert is not a hard spending cap, and the configured
+capacity ceiling can cost more than that alert threshold under sustained use.
 
-- **Documents:** `lib/storage/documents.ts` requires Azure Blob Storage in
-  production. Its filesystem fallback is for development/tests. Add and test
-  an alternative private storage provider or a deliberately supported durable
-  filesystem implementation before deploying without Azure storage.
-- **Startup checks:** `instrumentation.ts` requires Azure storage and Microsoft
-  sign-in configuration for the pilot. Update these checks to match the chosen
-  services while retaining required configuration validation.
-- **Identity:** Microsoft sign-in can remain a separate service when application
-  hosting changes. Configure its credentials, tenant, redirect URL and approved
-  users for the selected environment. A different identity provider requires
-  application changes and access-control regression checks.
-- **Automation:** `.gitlab-ci.yml` contains the current checks and Azure release
-  jobs. GitHub does not execute this file. Add GitHub Actions or the chosen
-  platform's equivalent before relying on automated releases from GitHub.
-- **Operations:** Replace Azure-specific secret, monitoring and backup setup
-  with the selected host's equivalents and rehearse recovery there.
+The pilot has one database writer and no dedicated failover reader. It is a
+controlled testing environment, not a guarantee of uninterrupted production
+service. Recovery expectations and operational ownership must be agreed with IT.
 
-Do not set `DEPLOYMENT_ENV=test` to bypass production storage or sign-in
-requirements. The included Docker Compose file is a local-development aid,
-not a ready-to-use production deployment.
+## What IT supplies
 
-## What Robust IT should decide
+- An approved AWS account/operator role and regional approval.
+- An existing public Route 53 hosted zone and pilot hostname.
+- Approved sender, SES access and test recipients.
+- Named administrators, employees, PMs, four reviewers and Finance testers.
+- Release/recovery owners and a GitHub environment reviewer.
 
-1. Whether to use a managed application platform or an internally operated
-   server/container environment, and who will maintain it.
-2. Where PostgreSQL and private documents will live, including backup retention
-   and recovery expectations.
-3. Whether staff will use their Microsoft accounts and who approves app access.
-4. The application domain, email sender and permitted network access.
-5. Who owns releases, monitoring, support, and the pilot go-live decision.
+Development can continue while Robust tests a separately deployed release.
+Development, automated testing and pilot environments use separate databases and
+storage; routine pushes do not automatically change the pilot.
 
-Development can continue while Robust tests a separately deployed, pinned
-release. Use separate databases and document storage; publishing a development
-commit should not automatically change the pilot.
-
-## Evaluation and release status
-
-See [README.md](../README.md) for local setup and isolated checks, and
-[pilot-verification.md](pilot-verification.md) for acceptance and verification
-notes. Infrastructure deployment, recovery rehearsal and supervised business
-acceptance must be completed on the chosen platform before operational use.
-
-Only source code and tracked documentation are published here. Local environment
-files, runtime uploads and the application's database are not included. Demo
-credentials in seed scripts are for isolated local development and must never
-be used for a hosted business environment.
+Local development continues with PostgreSQL, password accounts and filesystem
+documents. Existing Azure deployment files remain available as an alternative.
+Microsoft federation into the AWS sign-in flow is not configured in this first
+package. Existing business records require a separate reviewed import; local demo
+seeds must never be run against the hosted pilot.
